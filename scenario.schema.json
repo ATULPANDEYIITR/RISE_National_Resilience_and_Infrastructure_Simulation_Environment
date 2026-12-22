@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RISE infrastructure resilience scenario",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "horizon_days", "nodes"],
+  "properties": {
+    "id": {"$ref": "#/$defs/identifier"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 160},
+    "description": {"type": "string", "maxLength": 2000},
+    "horizon_days": {"type": "integer", "minimum": 1, "maximum": 3650},
+    "nodes": {
+      "type": "array", "minItems": 1, "maxItems": 500,
+      "items": {"$ref": "#/$defs/node"}
+    },
+    "dependencies": {
+      "type": "array", "maxItems": 2500,
+      "items": {"$ref": "#/$defs/dependency"}
+    },
+    "events": {
+      "type": "array", "maxItems": 1000,
+      "items": {"$ref": "#/$defs/event"}
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string", "minLength": 1, "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "node": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "sector", "capacity", "demand", "criticality"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 160},
+        "sector": {"$ref": "#/$defs/identifier"},
+        "capacity": {"type": "number", "minimum": 0},
+        "demand": {"type": "number", "exclusiveMinimum": 0},
+        "criticality": {"type": "number", "exclusiveMinimum": 0},
+        "recovery_rate": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.15}
+      }
+    },
+    "dependency": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "consumer"],
+      "properties": {
+        "provider": {"$ref": "#/$defs/identifier"},
+        "consumer": {"$ref": "#/$defs/identifier"},
+        "strength": {"type": "number", "minimum": 0, "maximum": 1, "default": 1}
+      }
+    },
+    "impact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["node_id", "damage"],
+      "properties": {
+        "node_id": {"$ref": "#/$defs/identifier"},
+        "damage": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "start_day", "duration_days", "impacts"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 160},
+        "start_day": {"type": "integer", "minimum": 1},
+        "duration_days": {"type": "integer", "minimum": 1},
+        "impacts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/impact"}}
+      }
+    }
+  }
+}

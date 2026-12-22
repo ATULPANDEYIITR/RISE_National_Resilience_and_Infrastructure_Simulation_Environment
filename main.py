@@ -1,10 +1,7 @@
-"""
-RISE_National_Resilience_and_Infrastructure_Simulation_Environment
-"""
+"""Command-line entry point for the RISE resilience simulation environment."""
 
-def main():
-    print("Project initialized successfully.")
+from rise_simulator import main
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
