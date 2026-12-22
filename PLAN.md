@@ -8,14 +8,16 @@
 - [x] Report network, sector, and asset-level service metrics.
 - [x] Calculate cumulative resilience deficit and baseline-relative recovery time.
 - [x] Use incremental event-window tracking and overflow-safe weighted scoring.
-- [x] Add JSON/CSV exports and a documented report schema version.
-- [x] Add automated Python tests for validation, model behavior, exports, recovery metrics, and determinism.
+- [x] Add JSON/CSV exports and report schema version 1.1.
+- [x] Add 30 automated Python tests for validation, model behavior, exports, recovery metrics, and determinism.
 - [x] Add a deterministic synthetic scalability benchmark.
 - [x] Verify Python 3.11–3.13, C++17, restricted Docker execution, and benchmark smoke tests in CI.
 - [x] Keep Python runtime free of third-party dependencies.
 - [x] Maintain non-root Docker execution, security guidance, Dependabot, and CI-gated release tagging.
-- [x] Publish README, architecture, model assumptions, configuration, deployment, troubleshooting, CHANGELOG, and PROGRESS.
-- [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve `github.com`; the GitHub Actions fresh-checkout workflow is the substitute verification.
+- [x] Publish README, model assumptions, configuration, deployment, troubleshooting, CHANGELOG, PLAN, and PROGRESS.
+- [x] Verify all six CI jobs on the v1.2.0 feature commit.
+- [ ] Verify the v1.2.0 annotated tag and GitHub Release after the release commit's CI run.
+- [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve `github.com`; GitHub Actions performs clean-checkout verification instead.
 
 ## M1. Scenario contract
 
@@ -32,3 +34,7 @@ Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping ev
 ## M4. Delivery
 
 Verify Python, native C++, Docker, and benchmark checks in CI. Keep the release workflow CI-gated and preserve existing backup and release tags.
+
+## v1.2.0 release verification
+
+The v1.2.0 feature commit passed all six CI jobs in [run 51089271207](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51089271207). The release commit is CI-gated; the Release tags workflow creates the annotated `v1.2.0` tag and GitHub Release only after its own full CI run succeeds.
