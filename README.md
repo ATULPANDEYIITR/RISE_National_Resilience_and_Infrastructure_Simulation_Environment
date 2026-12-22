@@ -11,8 +11,10 @@ RISE is a deterministic, scenario-driven command-line environment for exploring 
 - Models gradual recovery after the disruption period ends.
 - Reports daily network resilience, average service, disrupted node counts, and sector service levels.
 - Exports deterministic JSON and optional CSV results.
-- Validates scenario inputs, including references, numeric bounds, duplicate identifiers, event windows, and dependency cycles.
-- Includes an optional C++17 weighted-resilience metric kernel with a CMake/CTest self-test.
+- Validates scenario inputs, including duplicate JSON keys, bounded file reads, references, numeric bounds, duplicate identifiers, event windows, and dependency cycles.
+- Uses incremental event-window tracking and overflow-safe criticality-weighted scoring.
+- Includes an optional C++17 weighted-resilience metric kernel with an overflow-safe CMake/CTest self-test.
+- Provides a non-root Docker image and restricted Docker Compose execution profile.
 
 ## Scope and model limits
 
@@ -24,8 +26,9 @@ The current model does not calculate geographic distance, hydraulic or electrica
 
 - Python 3.11 or later. The simulation and test suite use only the Python standard library.
 - CMake 3.20 or later and a C++17 compiler only when building the optional native metric tool.
+- Docker Engine and Docker Compose v2 only when using the container profile.
 
-No database, API key, external service, package installation, or paid service is required.
+No database, API key, external service, Python package installation, or paid service is required.
 
 ## Quick start
 
@@ -143,14 +146,52 @@ scenario.schema.json            JSON Schema for scenario structure
 tests/test_rise_simulator.py     Unit, validation, export, and CLI tests
 main.cpp                         Optional C++17 weighted metric kernel
 CMakeLists.txt                  Native build and CTest configuration
-.github/workflows/ci.yml        Python matrix and native CI
+Dockerfile                       Non-root runtime image
+compose.yaml                     Restricted local container execution
+.dockerignore                    Container build-context exclusions
+.github/workflows/ci.yml        Python matrix, native, and container CI
 ```
 
 The Python runtime has no third-party dependencies. The simulation engine validates a scenario before running it, topologically sorts the dependency graph, applies event damage and recovery, calculates per-day service metrics, and writes outputs through temporary files followed by an atomic replacement.
 
 ## Deployment
 
-RISE is currently a local command-line application. There is no web service, hosted dashboard, database, container, or cloud deployment in this repository, so no live URL is defined. The GitHub Actions workflow verifies the Python application and native C++ target on repository pushes and pull requests. A hosted deployment should only be introduced with a defined user interface, data governance requirements, and an approved hosting target.
+RISE is a command-line application. It now supports reproducible container execution, but it does not expose a web service or hosted dashboard. No cloud provider, registry, account credential, or paid deployment target is configured, so there is no live URL.
+
+### Run with Docker Compose
+
+Create the output directory, then build and run the example scenario:
+
+```powershell
+New-Item -ItemType Directory -Force results | Out-Null
+docker compose run --rm rise
+```
+
+The Compose profile mounts example scenarios read-only and writes reports to the local `results/` directory. It disables network access, uses a read-only container root filesystem, drops Linux capabilities, enables `no-new-privileges`, limits process count, and runs as an unprivileged UID/GID (10001).
+
+To validate a different scenario stored under `examples/`:
+
+```powershell
+docker compose run --rm rise validate --scenario /scenarios/your-scenario.json
+```
+
+To run a custom simulation:
+
+```powershell
+docker compose run --rm rise simulate --scenario /scenarios/your-scenario.json --output /data/custom-report.json --csv /data/custom-daily.csv
+```
+
+### Build and run Docker directly
+
+```bash
+docker build -t rise:local .
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges \
+  --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+  -v "$PWD/examples:/scenarios:ro" -v "$PWD/results:/data" \
+  rise:local validate --scenario /scenarios/national_resilience.json
+```
+
+The GitHub Actions workflow tests the Python application, native C++ metric kernel, and container image on repository pushes and pull requests. A hosted deployment should only be introduced with a defined user interface, data-governance requirements, and an approved hosting target.
 
 ## Troubleshooting
 
@@ -160,6 +201,8 @@ RISE is currently a local command-line application. There is no web service, hos
 - **Event ends after the simulation horizon**: increase `horizon_days` or adjust the event start/duration.
 - **Output cannot be written**: choose a writable output directory and ensure the JSON and CSV paths are different from each other and from the source scenario.
 - **CMake or C++ build failure**: confirm CMake 3.20+ and a compiler with C++17 support are installed. The Python simulation does not require CMake.
+- **Docker cannot write reports**: create the local `results/` directory before running Compose and ensure the bind-mounted directory is writable by container UID/GID 10001.
+- **Docker cannot find a scenario**: mount the scenario directory and use its in-container path, such as `/scenarios/national_resilience.json`.
 
 ## Project status
 

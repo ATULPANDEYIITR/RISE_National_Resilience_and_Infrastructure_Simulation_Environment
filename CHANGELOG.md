@@ -2,6 +2,17 @@
 
 All notable RISE changes are recorded here.
 
+## [1.1.0] - 2026-12-22
+
+### Added
+
+- Non-root Docker image and restricted Compose runtime.
+- Container build and simulation smoke test in GitHub Actions.
+- Incremental event activity tracking to avoid repeated full event scans on every simulated day.
+- Duplicate JSON object key rejection and bounded streaming scenario reads.
+- Overflow-safe normalized criticality weights in the Python and C++ metric implementations.
+- Additional tests for overlapping event windows, duplicate JSON keys, finite numeric thresholds, and extreme finite weights.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

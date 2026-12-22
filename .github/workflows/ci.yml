@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: rise-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   python-tests:
     name: Python ${{ matrix.python-version }}
@@ -46,3 +50,34 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Run native metric tests
         run: ctest --test-dir build --output-on-failure
+  container-smoke:
+    name: Container build and restricted runtime smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Build container image
+        run: docker build --pull --tag rise:ci .
+      - name: Verify non-root container identity
+        run: test "$(docker image inspect --format='{{.Config.User}}' rise:ci)" = "10001:10001"
+      - name: Run simulation with restricted container settings
+        shell: bash
+        run: |
+          mkdir -p results
+          chmod 0777 results
+          docker run --rm \
+            --read-only \
+            --network none \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges:true \
+            --pids-limit=64 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/examples,target=/scenarios,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/results,target=/data" \
+            rise:ci simulate \
+              --scenario /scenarios/national_resilience.json \
+              --output /data/simulation.json \
+              --csv /data/daily.csv
+          test -s results/simulation.json
+          test -s results/daily.csv
+          python -c "import json; from pathlib import Path; r=json.loads(Path('results/simulation.json').read_text()); assert len(r['daily']) == 21; print('Container report verified:', r['summary']['minimum_resilience_pct'])"

@@ -1,0 +1,33 @@
+services:
+  rise:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rise-resilience:local
+    init: true
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    volumes:
+      - type: bind
+        source: ./examples
+        target: /scenarios
+        read_only: true
+      - type: bind
+        source: ./results
+        target: /data
+    command:
+      - simulate
+      - --scenario
+      - /scenarios/national_resilience.json
+      - --output
+      - /data/simulation.json
+      - --csv
+      - /data/daily.csv
