@@ -39,6 +39,7 @@ python --version
 python main.py --version
 python main.py validate --scenario examples/national_resilience.json
 python main.py simulate --scenario examples/national_resilience.json --output results/simulation.json --csv results/daily.csv
+python main.py compare --baseline examples/national_resilience_baseline.json --scenario examples/national_resilience.json --output results/comparison.json
 ```
 
 On Windows PowerShell, the same commands work with `python` available on `PATH`.
@@ -103,6 +104,23 @@ The report schema version is separate from the engine version. RISE 1.2.0 emits 
 
 The simulation is deterministic: the same validated scenario produces the same report. Recovery rates are simple per-day fractions, not repair-resource or engineering restoration curves.
 
+## Scenario comparison
+
+Use the `compare` command to compare a reference scenario with a disruption scenario on the same infrastructure network:
+
+```bash
+python main.py compare \
+  --baseline examples/national_resilience_baseline.json \
+  --scenario examples/national_resilience.json \
+  --output results/comparison.json
+```
+
+The comparison validator requires both files to have the same simulation horizon, identical node IDs and node definitions, and identical dependency links and strengths. Scenario identifiers, descriptions, and event schedules may differ. The supplied baseline example uses the same six assets and ten dependencies as the disruption example but contains no events.
+
+The JSON report contains the baseline and scenario summaries, network-level metric changes, and per-node minimum-service and disrupted-day deltas. Service changes are calculated as scenario minus baseline: negative values indicate reduced service. Resilience-deficit changes are calculated the same way: positive values indicate more cumulative resilience loss. Recovery-time change is populated only when both scenarios have a measurable recovery duration.
+
+Comparison is deterministic and describes the difference between the supplied event schedules under the current model. It does not estimate probabilities or uncertainty.
+
 ## Configuration
 
 `.env.example` lists optional environment variables. RISE does not automatically parse `.env` files; set these values in the process environment or pass explicit command-line arguments.
@@ -158,7 +176,9 @@ The benchmark prints workload dimensions, elapsed simulation time, and resilienc
 main.py                         CLI entry point
 rise_simulator.py               Validation, dependency ordering, simulation, and exports
 examples/national_resilience.json
-                                Demonstration scenario
+                                Demonstration disruption scenario
+examples/national_resilience_baseline.json
+                                Matching healthy reference scenario for comparisons
 scenario.schema.json            JSON Schema for scenario structure
 tests/test_rise_simulator.py     Unit, validation, export, and CLI tests
 tools/benchmark_simulator.py      Deterministic scalability benchmark
@@ -228,6 +248,7 @@ The GitHub Actions workflow tests the Python application, native C++ metric kern
 - **`--scenario is required`**: pass `--scenario path/to/scenario.json` or set `RISE_DEFAULT_SCENARIO`.
 - **Unknown node reference**: check that each dependency provider/consumer and each event impact `node_id` exactly matches a node `id`.
 - **Dependency cycle detected**: make dependencies a directed acyclic graph. A provider may feed a consumer, but a circular service dependency is rejected.
+- **Cannot compare scenarios**: ensure both inputs use the same horizon, node IDs and definitions, and dependency links and strengths. Only metadata and event schedules may differ.
 - **Event ends after the simulation horizon**: increase `horizon_days` or adjust the event start/duration.
 - **Output cannot be written**: choose a writable output directory and ensure the JSON and CSV paths are different from each other and from the source scenario.
 - **CMake or C++ build failure**: confirm CMake 3.20+ and a compiler with C++17 support are installed. The Python simulation does not require CMake.

@@ -7,17 +7,18 @@
 - [x] Simulate deterministic cascading service disruption and gradual recovery.
 - [x] Report network, sector, and asset-level service metrics.
 - [x] Calculate cumulative resilience deficit and baseline-relative recovery time.
+- [x] Compare event scenarios only when horizon, nodes, and dependency definitions match.
+- [x] Report network and per-node comparison deltas with documented sign conventions.
 - [x] Use incremental event-window tracking and overflow-safe weighted scoring.
 - [x] Add JSON/CSV exports and report schema version 1.1.
-- [x] Add 30 automated Python tests for validation, model behavior, exports, recovery metrics, and determinism.
+- [x] Add 36 automated Python tests for validation, simulation, comparison, exports, recovery metrics, and determinism.
 - [x] Add a deterministic synthetic scalability benchmark.
 - [x] Verify Python 3.11–3.13, C++17, restricted Docker execution, and benchmark smoke tests in CI.
 - [x] Keep Python runtime free of third-party dependencies.
 - [x] Maintain non-root Docker execution, security guidance, Dependabot, and CI-gated release tagging.
 - [x] Publish README, model assumptions, configuration, deployment, troubleshooting, CHANGELOG, PLAN, and PROGRESS.
-- [x] Verify all six CI jobs on the v1.2.0 release commit.
-- [x] Create and verify annotated tag v1.2.0 and the published GitHub Release.
-- [x] Preserve the original-state annotated tag backup-before-agent at the initial commit.
+- [x] Verify all six CI jobs on the v1.3.0 feature commit.
+- [ ] Verify the v1.3.0 annotated tag and GitHub Release after the release commit's CI run.
 - [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve github.com; GitHub Actions performs clean-checkout verification instead.
 
 ## M1. Scenario contract
@@ -28,18 +29,10 @@ Keep the scenario format strict and bounded. Cross-field validation remains in t
 
 Calculate node services in topological order, apply scheduled damage, pause recovery during active impact windows, and report daily network and sector service. Asset summaries capture baseline, minimum, mean, final, worst day, and disruption days. Recovery is measured relative to 95% of the healthy scenario baseline.
 
-## M3. Quality and performance
+## M3. Controlled scenario comparison
 
-Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping events, recovery, extreme finite weights, deterministic output, safe exports, and command-line behavior. Benchmark a fixed synthetic workload without relying on unstable wall-clock thresholds.
+Compare two scenarios only when horizon, node definitions, and dependency links match exactly. Report baseline/scenario summaries, network deltas, and per-node minimum-service and disruption-day differences. Positive/negative conventions are documented in the README.
 
-## M4. Delivery
+## M4. Quality and delivery
 
-Verify Python, native C++, Docker, and benchmark checks in CI. Keep the release workflow CI-gated and preserve existing backup and release tags.
-
-## v1.2.0 release verification
-
-- Version tag: v1.2.0 → 65ed449eb053ad423d3497c5e1005602871a2508.
-- GitHub Release: [RISE v1.2.0](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/releases/tag/v1.2.0).
-- Release commit CI: [run 51089585003](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51089585003), all six jobs passed.
-- Tag/release automation: [run 51089739540](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51089739540), successful.
-- Backup tag: backup-before-agent → original commit f17ae26ae2f934355f3f8fcef77b1c714e170e3b.
+Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping events, recovery, extreme finite weights, deterministic output, safe exports, comparison validation, and CLI behavior. Benchmark a fixed synthetic workload without relying on unstable wall-clock thresholds. Verify Python, native C++, Docker, and benchmark checks in CI.

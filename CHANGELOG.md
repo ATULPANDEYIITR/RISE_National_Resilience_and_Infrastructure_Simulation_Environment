@@ -2,6 +2,15 @@
 
 All notable RISE changes are recorded here.
 
+## [1.3.0] - 2026-12-22
+
+### Added
+
+- Controlled what-if comparison for scenarios sharing the same infrastructure network and horizon.
+- Network-level resilience and deficit deltas, plus per-asset minimum-service and disruption-day changes.
+- A healthy six-asset reference scenario matching the national-resilience disruption example.
+- CLI comparison tests and CI verification of the baseline-versus-disruption result.
+
 ## [1.2.0] - 2026-12-22
 
 ### Added
