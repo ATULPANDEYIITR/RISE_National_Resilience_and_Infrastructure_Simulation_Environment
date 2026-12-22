@@ -18,7 +18,8 @@
 - [x] Maintain non-root Docker execution, security guidance, Dependabot, and CI-gated release tagging.
 - [x] Publish README, model assumptions, configuration, deployment, troubleshooting, CHANGELOG, PLAN, and PROGRESS.
 - [x] Verify all six CI jobs on the v1.3.0 feature commit.
-- [ ] Verify the v1.3.0 annotated tag and GitHub Release after the release commit's CI run.
+- [x] Verify all six CI jobs on the v1.3.0 documentation update.
+- [ ] Verify the v1.3.0 release commit's six CI jobs and the resulting annotated tag/GitHub Release.
 - [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve github.com; GitHub Actions performs clean-checkout verification instead.
 
 ## M1. Scenario contract

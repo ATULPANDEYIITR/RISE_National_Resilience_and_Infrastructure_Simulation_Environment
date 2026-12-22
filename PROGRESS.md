@@ -19,8 +19,11 @@ RISE 1.3.0 adds controlled what-if scenario comparison to the 1.2.0 asset-level 
 
 ## Verification
 
-The v1.3.0 feature commit 2c0c7382acb289e2efb7d215a649f2ec08bad5ec passed all six GitHub Actions jobs in [run 51090539642](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51090539642):
+The v1.3.0 feature commit 2c0c7382acb289e2efb7d215a649f2ec08bad5ec passed all six GitHub Actions jobs in [run 51090539642](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51090539642).
 
+The v1.3.0 documentation update f0b531c28d983dbb145f23da2df61f1029e055ba passed all six jobs in [run 51090835967](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51090835967).
+
+Each run verified:
 - Python 3.11, 3.12, and 3.13 — compile, 36 tests, example validation, simulation, scenario comparison, and comparison-result assertions passed.
 - C++17 configure, build, and CTest — passed.
 - Restricted Docker build, Compose validation, and no-network/read-only container simulation — passed.
