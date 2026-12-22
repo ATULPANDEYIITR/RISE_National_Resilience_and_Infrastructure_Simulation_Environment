@@ -93,6 +93,16 @@ def _array(value: Any, context: str) -> list[Any]:
     return value
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object while rejecting duplicate keys instead of silently overwriting."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ScenarioValidationError(f"Duplicate JSON object key: '{key}'.")
+        result[key] = value
+    return result
+
+
 def _keys(value: dict[str, Any], allowed: set[str], context: str) -> None:
     unknown = sorted(set(value) - allowed)
     if unknown:
@@ -346,13 +356,14 @@ def load_scenario(path: str | Path) -> Scenario:
     """Load a UTF-8 JSON scenario with a bounded input size."""
     scenario_path = Path(path).expanduser()
     try:
-        size = scenario_path.stat().st_size
-        if size > MAX_SCENARIO_BYTES:
+        with scenario_path.open("rb") as handle:
+            raw_content = handle.read(MAX_SCENARIO_BYTES + 1)
+        if len(raw_content) > MAX_SCENARIO_BYTES:
             raise ScenarioValidationError(
                 f"Scenario file is larger than the {MAX_SCENARIO_BYTES // (1024 * 1024)} MiB limit."
             )
-        with scenario_path.open("r", encoding="utf-8") as handle:
-            data = json.load(handle)
+        content = raw_content.decode("utf-8")
+        data = json.loads(content, object_pairs_hook=_unique_json_object)
     except FileNotFoundError as exc:
         raise ScenarioValidationError(f"Scenario file not found: {scenario_path}") from exc
     except PermissionError as exc:
@@ -369,8 +380,13 @@ def load_scenario(path: str | Path) -> Scenario:
 
 
 def _weighted_score(service: dict[str, float], nodes: tuple[Node, ...]) -> float:
-    weight_total = sum(node.criticality for node in nodes)
-    score = sum(service[node.id] * node.criticality for node in nodes) / weight_total
+    # Scale weights before summing so valid finite inputs cannot overflow the total.
+    maximum_weight = max(node.criticality for node in nodes)
+    scaled_weights = {
+        node.id: node.criticality / maximum_weight for node in nodes
+    }
+    weight_total = sum(scaled_weights.values())
+    score = sum(service[node.id] * scaled_weights[node.id] for node in nodes) / weight_total
     return score * 100.0
 
 
@@ -395,8 +411,13 @@ def _calculate_services(
 
 def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> dict[str, Any]:
     """Run a deterministic, daily simulation and return a JSON-ready report."""
-    if not 0.0 < disruption_threshold <= 1.0:
-        raise ValueError("disruption_threshold must be greater than 0 and at most 1")
+    if (
+        isinstance(disruption_threshold, bool)
+        or not isinstance(disruption_threshold, (int, float))
+        or not math.isfinite(disruption_threshold)
+        or not 0.0 < disruption_threshold <= 1.0
+    ):
+        raise ValueError("disruption_threshold must be finite, numeric, and greater than 0 and at most 1")
 
     dependencies_by_consumer: dict[str, list[Dependency]] = defaultdict(list)
     for dependency in scenario.dependencies:
@@ -409,9 +430,14 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
     baseline_score = _weighted_score(baseline_service, scenario.nodes)
 
     events_by_start: dict[int, list[Event]] = defaultdict(list)
+    events_by_end: dict[int, list[Event]] = defaultdict(list)
     for event in scenario.events:
         events_by_start[event.start_day].append(event)
+        events_by_end[event.end_day].append(event)
 
+    # Track active event impacts incrementally. This avoids rescanning every
+    # event and every impact on every day of the simulation.
+    active_impact_counts = {node.id: 0 for node in scenario.nodes}
     conditions = dict(all_healthy)
     daily_results: list[dict[str, Any]] = []
     resilience_scores: list[float] = []
@@ -424,15 +450,10 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
         for event in events_by_start[day]:
             for impact in event.impacts:
                 conditions[impact.node_id] *= 1.0 - impact.damage
+                active_impact_counts[impact.node_id] += 1
 
-        active_nodes = {
-            impact.node_id
-            for event in scenario.events
-            if event.start_day <= day <= event.end_day
-            for impact in event.impacts
-        }
         for node in scenario.nodes:
-            if node.id not in active_nodes and conditions[node.id] < 1.0:
+            if active_impact_counts[node.id] == 0 and conditions[node.id] < 1.0:
                 conditions[node.id] += (1.0 - conditions[node.id]) * node.recovery_rate
                 conditions[node.id] = min(1.0, conditions[node.id])
 
@@ -460,6 +481,12 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
                 },
             }
         )
+
+        # An event remains active through its inclusive end day. Remove it
+        # only after calculating that day's service and recovery state.
+        for event in events_by_end[day]:
+            for impact in event.impacts:
+                active_impact_counts[impact.node_id] -= 1
 
     worst_day = min(daily_results, key=lambda row: row["resilience_pct"])
     summary = {

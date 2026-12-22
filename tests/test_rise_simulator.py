@@ -127,6 +127,13 @@ class ScenarioValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ScenarioValidationError, "unsupported field"):
             parse_scenario(data)
 
+    def test_rejects_duplicate_json_object_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "duplicate.json"
+            path.write_text('{"id":"first","id":"second"}', encoding="utf-8")
+            with self.assertRaisesRegex(ScenarioValidationError, "Duplicate JSON object key"):
+                load_scenario(path)
+
 
 class SimulationTests(unittest.TestCase):
     def simple_scenario(self, events=None):
@@ -185,6 +192,43 @@ class SimulationTests(unittest.TestCase):
     def test_sector_metrics_are_reported(self):
         report = simulate(self.simple_scenario())
         self.assertEqual(report["daily"][0]["sector_service_pct"], {"energy": 100.0, "water": 100.0})
+
+    def test_overlapping_events_pause_recovery_until_all_events_end(self):
+        scenario = self.simple_scenario(
+            [
+                {"id": "event-a", "name": "First outage", "start_day": 1, "duration_days": 2,
+                 "impacts": [{"node_id": "water", "damage": 0.5}]},
+                {"id": "event-b", "name": "Second outage", "start_day": 2, "duration_days": 2,
+                 "impacts": [{"node_id": "water", "damage": 0.5}]},
+            ]
+        )
+        daily = simulate(scenario)["daily"]
+        self.assertEqual(daily[1]["resilience_pct"], daily[2]["resilience_pct"])
+        self.assertGreater(daily[3]["resilience_pct"], daily[2]["resilience_pct"])
+
+    def test_weighted_score_handles_very_large_finite_criticality(self):
+        data = {
+            "id": "large-weights",
+            "name": "Large finite weights",
+            "horizon_days": 1,
+            "nodes": [
+                {"id": "a", "name": "A", "sector": "energy", "capacity": 100, "demand": 100,
+                 "criticality": 1e308},
+                {"id": "b", "name": "B", "sector": "water", "capacity": 100, "demand": 100,
+                 "criticality": 1e308},
+            ],
+            "dependencies": [],
+            "events": [
+                {"id": "outage", "name": "A outage", "start_day": 1, "duration_days": 1,
+                 "impacts": [{"node_id": "a", "damage": 1}]}
+            ],
+        }
+        report = simulate(parse_scenario(data))
+        self.assertEqual(report["daily"][0]["resilience_pct"], 50.0)
+
+    def test_rejects_non_finite_disruption_threshold(self):
+        with self.assertRaisesRegex(ValueError, "finite, numeric"):
+            simulate(self.simple_scenario(), disruption_threshold=float("nan"))
 
     def test_report_exports_valid_json_and_csv(self):
         report = simulate(self.simple_scenario())
