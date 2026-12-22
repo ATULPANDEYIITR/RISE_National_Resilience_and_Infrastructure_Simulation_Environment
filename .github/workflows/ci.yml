@@ -60,6 +60,8 @@ jobs:
         run: docker build --pull --tag rise:ci .
       - name: Verify non-root container identity
         run: test "$(docker image inspect --format='{{.Config.User}}' rise:ci)" = "10001:10001"
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
       - name: Run and verify simulation with restricted container settings
         shell: bash
         run: |
@@ -80,7 +82,7 @@ jobs:
                 --scenario /scenarios/national_resilience.json \
                 --output /data/simulation.json \
                 --csv /data/daily.csv
-              python -c "import json; from pathlib import Path; report=json.loads(Path(\\\"/data/simulation.json\\\").read_text()); assert len(report[\\\"daily\\\"]) == 21; print(\\\"Container report verified:\\", report[\\\"summary\\\"][\\\"minimum_resilience_pct\\\"] )"
+              python -c "import json; from pathlib import Path; report=json.loads(Path('/data/simulation.json').read_text()); assert len(report['daily']) == 21; print('Container report verified:', report['summary']['minimum_resilience_pct'])"
             '
           test -s results/simulation.json
           test -s results/daily.csv
