@@ -2,20 +2,38 @@
 .DS_Store
 Thumbs.db
 
-# IDE
+# Editors
 .vscode/
 .idea/
 
-# Logs
-*.log
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
 
-# Environment files
+# Environment and secrets
 .env
 .env.*
+!.env.example
 
-# C/C++
+# Logs and generated reports
+*.log
+results/
+
+# C/C++ and CMake
 build/
 cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
 *.o
 *.obj
 *.exe
@@ -23,9 +41,3 @@ cmake-build-*/
 *.so
 *.a
 *.out
-
-# CMake
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
