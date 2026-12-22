@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile Python sources
+        run: python -m compileall -q .
+      - name: Run unit and CLI tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate demonstration scenario
+        run: python main.py validate --scenario examples/national_resilience.json
+      - name: Run demonstration simulation
+        run: python main.py simulate --scenario examples/national_resilience.json --output results/simulation.json --csv results/daily.csv
+
+  native-build:
+    name: C++17 build and native metric tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build native metric tool
+        run: cmake --build build --config Release --parallel
+      - name: Run native metric tests
+        run: ctest --test-dir build --output-on-failure
