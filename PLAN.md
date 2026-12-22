@@ -18,9 +18,10 @@
 - [x] Document setup, scenario configuration, calculation rules, limitations, container execution, and troubleshooting.
 - [x] Verify a clean GitHub Actions checkout with compilation, tests, sample scenario validation and simulation, native build, container build, and restricted container smoke test.
 - [x] Merge the three Dependabot upgrades after their full CI matrices passed: Docker Python 3.15-slim, checkout v7, and setup-python v7.
-- [x] Configure CI-gated creation of the original-state backup tag and the versioned GitHub release.
-- [ ] Run a separate local `git clone`-based README-only smoke test. The local execution environment cannot resolve `github.com`; the clean GitHub Actions checkout provides fresh-checkout verification instead.
-- [ ] Verify the `backup-before-agent` tag and `v1.1.0` GitHub release after the release commit's CI run completes.
+- [x] Create and verify the original-state backup tag `backup-before-agent` at the original commit.
+- [x] Create and verify the annotated release tag `v1.1.0` and published GitHub Release.
+- [x] Verify the release commit with the complete five-job GitHub Actions CI workflow.
+- [ ] Run a separate local `git clone`-based README-only smoke test. The local execution environment cannot resolve `github.com`; a clean GitHub Actions checkout provides fresh-checkout verification instead.
 
 ## Prioritized milestones
 
@@ -40,6 +41,12 @@ Cover input boundaries, duplicate JSON keys, cascading outages, overlapping even
 
 Document usage and model limits, add native C++ metric checks, secure container execution, Python/native/container CI, security guidance, dependency updates, and CI-gated release tagging.
 
-## Release process
+## Release process and verified release
 
-A commit whose message starts with `release:` triggers the CI workflow. Only after all CI jobs pass does the Release tags workflow create the `backup-before-agent` tag at the original commit, create the version tag from CMake's project version, and publish the GitHub release. It never force-pushes or moves an existing tag; an unexpected existing tag causes the job to fail safely.
+The release commit must use a message beginning with `release:`. CI runs first. Only after all CI jobs pass does the Release tags workflow create the original-state backup tag, the version tag from CMake's project version, and the GitHub release. The workflow does not force-push or move existing tags; unexpected tag targets fail safely.
+
+- Backup tag: `backup-before-agent` → `f17ae26ae2f934355f3f8fcef77b1c714e170e3b`.
+- Release tag: `v1.1.0` → `0076dbb758895241f222e0a8450c0245d25a0045`.
+- GitHub Release: [RISE v1.1.0](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/releases/tag/v1.1.0).
+- Release CI: [run 51087199999](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51087199999), all five jobs passed.
+- Tag and release workflow: [run 51087308684](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51087308684), successful.
