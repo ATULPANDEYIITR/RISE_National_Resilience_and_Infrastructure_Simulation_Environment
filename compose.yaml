@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     image: rise-resilience:local
     init: true
-    user: "10001:10001"
+    user: "${RISE_UID:-10001}:${RISE_GID:-10001}"
     network_mode: none
     read_only: true
     cap_drop:

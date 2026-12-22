@@ -167,7 +167,15 @@ New-Item -ItemType Directory -Force results | Out-Null
 docker compose run --rm rise
 ```
 
-The Compose profile mounts example scenarios read-only and writes reports to the local `results/` directory. It disables network access, uses a read-only container root filesystem, drops Linux capabilities, enables `no-new-privileges`, limits process count, and runs as an unprivileged UID/GID (10001).
+The Compose profile mounts example scenarios read-only and writes reports to the local `results/` directory. It disables network access, uses a read-only container root filesystem, drops Linux capabilities, enables `no-new-privileges`, limits process count, and runs as an unprivileged UID/GID (10001 by default). Report files are created with private permissions.
+
+On Linux and macOS, map the container process to your host user so the bind-mounted reports are writable and readable by your account:
+
+```bash
+RISE_UID=$(id -u) RISE_GID=$(id -g) docker compose run --rm rise
+```
+
+On Windows with Docker Desktop, the default UID/GID is generally suitable for bind-mounted NTFS paths.
 
 To validate a different scenario stored under `examples/`:
 

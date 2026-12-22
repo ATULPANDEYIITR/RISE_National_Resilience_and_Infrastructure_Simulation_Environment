@@ -60,7 +60,7 @@ jobs:
         run: docker build --pull --tag rise:ci .
       - name: Verify non-root container identity
         run: test "$(docker image inspect --format='{{.Config.User}}' rise:ci)" = "10001:10001"
-      - name: Run simulation with restricted container settings
+      - name: Run and verify simulation with restricted container settings
         shell: bash
         run: |
           mkdir -p results
@@ -74,10 +74,13 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=16m \
             --mount "type=bind,source=$GITHUB_WORKSPACE/examples,target=/scenarios,readonly" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/results,target=/data" \
-            rise:ci simulate \
-              --scenario /scenarios/national_resilience.json \
-              --output /data/simulation.json \
-              --csv /data/daily.csv
+            --entrypoint /bin/sh \
+            rise:ci -eu -c '
+              python /app/main.py simulate \
+                --scenario /scenarios/national_resilience.json \
+                --output /data/simulation.json \
+                --csv /data/daily.csv
+              python -c "import json; from pathlib import Path; report=json.loads(Path(\\\"/data/simulation.json\\\").read_text()); assert len(report[\\\"daily\\\"]) == 21; print(\\\"Container report verified:\\", report[\\\"summary\\\"][\\\"minimum_resilience_pct\\\"] )"
+            '
           test -s results/simulation.json
           test -s results/daily.csv
-          python -c "import json; from pathlib import Path; r=json.loads(Path('results/simulation.json').read_text()); assert len(r['daily']) == 21; print('Container report verified:', r['summary']['minimum_resilience_pct'])"
