@@ -62,7 +62,7 @@ jobs:
         run: test "$(docker image inspect --format='{{.Config.User}}' rise:ci)" = "10001:10001"
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
-      - name: Run and verify simulation with restricted container settings
+      - name: Run simulation with restricted container settings
         shell: bash
         run: |
           mkdir -p results
@@ -76,13 +76,19 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=16m \
             --mount "type=bind,source=$GITHUB_WORKSPACE/examples,target=/scenarios,readonly" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/results,target=/data" \
-            --entrypoint /bin/sh \
-            rise:ci -eu -c '
-              python /app/main.py simulate \
-                --scenario /scenarios/national_resilience.json \
-                --output /data/simulation.json \
-                --csv /data/daily.csv
-              python -c "import json; from pathlib import Path; report=json.loads(Path('/data/simulation.json').read_text()); assert len(report['daily']) == 21; print('Container report verified:', report['summary']['minimum_resilience_pct'])"
-            '
+            rise:ci simulate \
+              --scenario /scenarios/national_resilience.json \
+              --output /data/simulation.json \
+              --csv /data/daily.csv
+          docker run --rm \
+            --read-only \
+            --network none \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges:true \
+            --pids-limit=64 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/results,target=/data" \
+            --entrypoint python \
+            rise:ci -c "import json; from pathlib import Path; report=json.loads(Path('/data/simulation.json').read_text()); assert len(report['daily']) == 21; print('Container report verified:', report['summary']['minimum_resilience_pct'])"
           test -s results/simulation.json
           test -s results/daily.csv
