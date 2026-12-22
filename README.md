@@ -95,6 +95,12 @@ A consumer's service is its local service multiplied by the dependency multiplie
 
 The network resilience score is the criticality-weighted mean of node service, expressed as a percentage. Average service and sector service are unweighted means. A node is counted as disrupted when its service is below 99.9999%.
 
+The JSON report includes a sorted `node_summary` for every asset with baseline, minimum, mean, and final service, worst-service day, and disrupted-day count. Network summary metrics include cumulative resilience deficit in percentage-point-days.
+
+Recovery is measured against 95% of the healthy scenario baseline, not against an assumed 100% service level. The report gives the recovery target, first recovery day after the worst day, days to recovery, and a status distinguishing successful recovery, no disruption below the threshold, no measurable baseline, and failure to recover within the horizon.
+
+The report schema version is separate from the engine version. RISE 1.2.0 emits report schema 1.1.
+
 The simulation is deterministic: the same validated scenario produces the same report. Recovery rates are simple per-day fractions, not repair-resource or engineering restoration curves.
 
 ## Configuration
@@ -136,6 +142,16 @@ ctest --test-dir build --output-on-failure
 
 The C++ executable validates the same criticality-weighted resilience formula as a small native reference kernel. The Python application remains the primary scenario simulation interface.
 
+## Scalability benchmark
+
+Run the deterministic synthetic workload benchmark:
+
+```bash
+python tools/benchmark_simulator.py --nodes 100 --days 365 --events 200
+```
+
+The benchmark prints workload dimensions, elapsed simulation time, and resilience summary as JSON. It has no third-party dependencies and is executed as a CI smoke test. Timing is recorded for comparison and is not used as a machine-dependent pass/fail threshold.
+
 ## Architecture
 
 ```text
@@ -145,6 +161,7 @@ examples/national_resilience.json
                                 Demonstration scenario
 scenario.schema.json            JSON Schema for scenario structure
 tests/test_rise_simulator.py     Unit, validation, export, and CLI tests
+tools/benchmark_simulator.py      Deterministic scalability benchmark
 main.cpp                         Optional C++17 weighted metric kernel
 CMakeLists.txt                  Native build and CTest configuration
 Dockerfile                       Non-root runtime image

@@ -2,6 +2,16 @@
 
 All notable RISE changes are recorded here.
 
+## [1.2.0] - 2026-12-22
+
+### Added
+
+- Asset-level baseline, minimum, mean, final, worst-day, and disruption-day service summaries.
+- Baseline-relative 95% recovery tracking and cumulative resilience-deficit measurement.
+- Report schema version 1.1 and stable identifier-sorted node summaries.
+- Deterministic synthetic scalability benchmark and dedicated CI smoke coverage.
+- Regression tests for partial healthy baselines, recovery timing, asset summaries, and deterministic reports.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added
