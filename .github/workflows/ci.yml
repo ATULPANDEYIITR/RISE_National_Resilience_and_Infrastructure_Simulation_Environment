@@ -92,3 +92,15 @@ jobs:
             rise:ci -c "import json; from pathlib import Path; report=json.loads(Path('/data/simulation.json').read_text()); assert len(report['daily']) == 21; print('Container report verified:', report['summary']['minimum_resilience_pct'])"
           test -s results/simulation.json
           test -s results/daily.csv
+  benchmark-smoke:
+    name: Deterministic scalability benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Run benchmark workload
+        run: python tools/benchmark_simulator.py --nodes 100 --days 365 --events 200

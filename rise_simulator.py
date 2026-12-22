@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, TextIO
 
-ENGINE_VERSION = "1.1.0"
+ENGINE_VERSION = "1.2.0"
 MAX_SCENARIO_BYTES = 10 * 1024 * 1024
 MAX_NODES = 500
 MAX_DEPENDENCIES = 2_500
@@ -446,6 +446,16 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
     daily_results: list[dict[str, Any]] = []
     resilience_scores: list[float] = []
     disruption_days = 0
+    node_stats: dict[str, dict[str, float | int]] = {
+        node.id: {
+            "service_sum": 0.0,
+            "minimum_service": 1.0,
+            "worst_day": 1,
+            "final_service": 1.0,
+            "disrupted_days": 0,
+        }
+        for node in scenario.nodes
+    }
     sector_nodes: dict[str, list[Node]] = defaultdict(list)
     for node in scenario.nodes:
         sector_nodes[node.sector].append(node)
@@ -470,6 +480,17 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
         disruption_days += disrupted
         resilience_scores.append(resilience)
 
+        for node in scenario.nodes:
+            stats = node_stats[node.id]
+            current_service = service[node.id]
+            stats["service_sum"] += current_service
+            stats["final_service"] = current_service
+            if current_service < stats["minimum_service"]:
+                stats["minimum_service"] = current_service
+                stats["worst_day"] = day
+            if current_service < disruption_threshold:
+                stats["disrupted_days"] += 1
+
         sector_scores = {
             sector: sum(service[node.id] for node in members) / len(members) * 100.0
             for sector, members in sorted(sector_nodes.items())
@@ -492,18 +513,63 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
             for impact in event.impacts:
                 active_impact_counts[impact.node_id] -= 1
 
-    worst_day = min(daily_results, key=lambda row: row["resilience_pct"])
+    worst_day_index = min(range(len(resilience_scores)), key=resilience_scores.__getitem__)
+    worst_day = daily_results[worst_day_index]
+    minimum_resilience = resilience_scores[worst_day_index]
+    recovery_target = baseline_score * 0.95 if baseline_score > 0.0 else None
+    recovery_day: int | None = None
+    if recovery_target is not None and minimum_resilience < recovery_target:
+        for index in range(worst_day_index + 1, len(resilience_scores)):
+            if resilience_scores[index] >= recovery_target:
+                recovery_day = index + 1
+                break
+
+    if recovery_target is None:
+        recovery_status = "unavailable_zero_baseline"
+    elif minimum_resilience >= recovery_target:
+        recovery_status = "not_disrupted_below_target"
+    elif recovery_day is not None:
+        recovery_status = "recovered_within_horizon"
+    else:
+        recovery_status = "not_recovered_within_horizon"
+
+    node_summary = [
+        {
+            "node_id": node.id,
+            "name": node.name,
+            "sector": node.sector,
+            "baseline_service_pct": round(baseline_service[node.id] * 100.0, 4),
+            "minimum_service_pct": round(float(node_stats[node.id]["minimum_service"]) * 100.0, 4),
+            "mean_service_pct": round(
+                float(node_stats[node.id]["service_sum"]) / scenario.horizon_days * 100.0, 4
+            ),
+            "final_service_pct": round(float(node_stats[node.id]["final_service"]) * 100.0, 4),
+            "worst_day": int(node_stats[node.id]["worst_day"]),
+            "disrupted_days": int(node_stats[node.id]["disrupted_days"]),
+        }
+        for node in sorted(scenario.nodes, key=lambda item: item.id)
+    ]
+
     summary = {
         "baseline_resilience_pct": round(baseline_score, 4),
-        "minimum_resilience_pct": round(min(resilience_scores), 4),
+        "minimum_resilience_pct": round(minimum_resilience, 4),
         "mean_resilience_pct": round(sum(resilience_scores) / len(resilience_scores), 4),
         "final_resilience_pct": round(resilience_scores[-1], 4),
         "worst_day": worst_day["day"],
         "days_below_80_pct": sum(score < 80.0 for score in resilience_scores),
         "total_node_disruption_days": disruption_days,
+        "resilience_deficit_pct_days": round(
+            sum(max(0.0, baseline_score - score) for score in resilience_scores), 4
+        ),
+        "recovery_status": recovery_status,
+        "recovery_target_pct": round(recovery_target, 4) if recovery_target is not None else None,
+        "recovery_day_95_pct_baseline": recovery_day,
+        "days_to_95_pct_baseline_recovery": (
+            recovery_day - worst_day["day"] if recovery_day is not None else None
+        ),
     }
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "engine_version": ENGINE_VERSION,
         "model_notice": (
             "Deterministic planning prototype. Outputs are scenario estimates, "
@@ -519,6 +585,7 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
             "event_count": len(scenario.events),
         },
         "summary": summary,
+        "node_summary": node_summary,
         "daily": daily_results,
     }
 

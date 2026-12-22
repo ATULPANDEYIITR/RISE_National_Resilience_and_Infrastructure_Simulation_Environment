@@ -155,6 +155,54 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(report["summary"]["baseline_resilience_pct"], 100.0)
         self.assertEqual(report["summary"]["minimum_resilience_pct"], 100.0)
         self.assertEqual(report["summary"]["total_node_disruption_days"], 0)
+        self.assertEqual(report["summary"]["resilience_deficit_pct_days"], 0.0)
+        self.assertEqual(report["summary"]["recovery_status"], "not_disrupted_below_target")
+        self.assertIsNone(report["summary"]["recovery_day_95_pct_baseline"])
+
+    def test_node_summary_reports_each_asset(self):
+        report = simulate(self.simple_scenario())
+        nodes = {item["node_id"]: item for item in report["node_summary"]}
+        self.assertEqual(set(nodes), {"power", "water"})
+        self.assertEqual(nodes["power"]["baseline_service_pct"], 100.0)
+        self.assertEqual(nodes["power"]["minimum_service_pct"], 100.0)
+        self.assertEqual(nodes["power"]["mean_service_pct"], 100.0)
+        self.assertEqual(nodes["power"]["final_service_pct"], 100.0)
+        self.assertEqual(nodes["power"]["worst_day"], 1)
+        self.assertEqual(nodes["power"]["disrupted_days"], 0)
+
+    def test_recovery_is_relative_to_healthy_baseline(self):
+        data = {
+            "id": "partial-baseline",
+            "name": "Partial healthy baseline",
+            "horizon_days": 5,
+            "nodes": [
+                {"id": "limited", "name": "Limited capacity", "sector": "water",
+                 "capacity": 50, "demand": 100, "criticality": 1, "recovery_rate": 0.5},
+                {"id": "damaged", "name": "Damaged asset", "sector": "energy",
+                 "capacity": 100, "demand": 100, "criticality": 1, "recovery_rate": 0.5},
+            ],
+            "dependencies": [],
+            "events": [
+                {"id": "outage", "name": "Asset outage", "start_day": 1, "duration_days": 1,
+                 "impacts": [{"node_id": "damaged", "damage": 1.0}]}
+            ],
+        }
+        report = simulate(parse_scenario(data))
+        summary = report["summary"]
+        self.assertEqual(summary["baseline_resilience_pct"], 75.0)
+        self.assertEqual(summary["minimum_resilience_pct"], 25.0)
+        self.assertEqual(summary["recovery_target_pct"], 71.25)
+        self.assertEqual(summary["recovery_day_95_pct_baseline"], 5)
+        self.assertEqual(summary["days_to_95_pct_baseline_recovery"], 4)
+        self.assertEqual(summary["recovery_status"], "recovered_within_horizon")
+        self.assertEqual(summary["resilience_deficit_pct_days"], 96.875)
+
+    def test_report_is_deterministic(self):
+        scenario = self.simple_scenario(
+            [{"id": "outage", "name": "Outage", "start_day": 1, "duration_days": 2,
+              "impacts": [{"node_id": "water", "damage": 0.6}]}]
+        )
+        self.assertEqual(simulate(scenario), simulate(scenario))
 
     def test_dependency_outage_cascades_to_consumer(self):
         scenario = self.simple_scenario(
@@ -266,7 +314,7 @@ class CommandLineTests(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout.strip(), "rise 1.1.0")
+        self.assertEqual(run.stdout.strip(), "rise 1.2.0")
 
     def test_validate_and_simulate_commands(self):
         scenario = ROOT / "examples" / "national_resilience.json"
