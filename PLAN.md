@@ -19,7 +19,8 @@
 - [x] Publish README, model assumptions, configuration, deployment, troubleshooting, CHANGELOG, PLAN, and PROGRESS.
 - [x] Verify all six CI jobs on the v1.3.0 feature commit.
 - [x] Verify all six CI jobs on the v1.3.0 documentation update.
-- [ ] Verify the v1.3.0 release commit's six CI jobs and the resulting annotated tag/GitHub Release.
+- [x] Verify all six CI jobs on the v1.3.0 release commit.
+- [x] Create and verify the annotated v1.3.0 tag and published GitHub Release.
 - [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve github.com; GitHub Actions performs clean-checkout verification instead.
 
 ## M1. Scenario contract
@@ -37,3 +38,12 @@ Compare two scenarios only when horizon, node definitions, and dependency links 
 ## M4. Quality and delivery
 
 Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping events, recovery, extreme finite weights, deterministic output, safe exports, comparison validation, and CLI behavior. Benchmark a fixed synthetic workload without relying on unstable wall-clock thresholds. Verify Python, native C++, Docker, and benchmark checks in CI.
+
+## v1.3.0 release verification
+
+- Release commit: `630bd6b83a0383099e5ffc36216765e5ce8ad83c`.
+- Annotated version tag: `v1.3.0` points to the release commit above.
+- GitHub Release: [RISE v1.3.0](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/releases/tag/v1.3.0).
+- Release commit CI: [run 51091108405](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51091108405), all six jobs passed.
+- Tag/release automation: [run 51091248551](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51091248551), successful.
+- Original-state backup tag `backup-before-agent` remains at `f17ae26ae2f934355f3f8fcef77b1c714e170e3b`.
