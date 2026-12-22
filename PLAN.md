@@ -12,8 +12,9 @@
 - [x] Provide an optional C++17 weighted-metric reference kernel and native test.
 - [x] Add CI for Python versions 3.11–3.13 and the C++17 build.
 - [x] Document setup, scenario configuration, calculation rules, limitations, deployment posture, and troubleshooting.
-- [ ] Create and push the requested Git tag and release after final verification. The current GitHub connector does not expose a tag-create action; a backup branch was created instead.
-- [ ] Run a fresh Git clone and push a production release from that checkout. The execution environment cannot resolve `github.com`, so an isolated fresh clone/push cannot be performed in this session.
+- [x] Verify a fresh GitHub Actions checkout with Python compilation, the test suite, sample scenario validation and simulation, plus the C++17 build and CTest.
+- [ ] Run a separate local `git clone`-based README-only smoke test. The local execution environment cannot resolve `github.com`; the clean GitHub Actions checkout provides fresh-checkout verification instead.
+- [ ] Create and push the requested backup and release tags. The available GitHub connection does not expose a Git tag/reference creation action; the original state is preserved on the `backup-before-agent` branch.
 
 ## Prioritized milestones
 
