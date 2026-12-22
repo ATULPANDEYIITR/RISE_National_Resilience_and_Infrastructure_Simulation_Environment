@@ -36,6 +36,7 @@ From the repository root:
 
 ```bash
 python --version
+python main.py --version
 python main.py validate --scenario examples/national_resilience.json
 python main.py simulate --scenario examples/national_resilience.json --output results/simulation.json --csv results/daily.csv
 ```
@@ -150,6 +151,10 @@ Dockerfile                       Non-root runtime image
 compose.yaml                     Restricted local container execution
 .dockerignore                    Container build-context exclusions
 .github/workflows/ci.yml        Python matrix, native, and container CI
+.github/workflows/release-tags.yml
+                                CI-gated backup tag and GitHub release workflow
+.github/dependabot.yml           Weekly action and Docker base-image updates
+SECURITY.md                     Vulnerability reporting and safe data guidance
 ```
 
 The Python runtime has no third-party dependencies. The simulation engine validates a scenario before running it, topologically sorts the dependency graph, applies event damage and recovery, calculates per-day service metrics, and writes outputs through temporary files followed by an atomic replacement.

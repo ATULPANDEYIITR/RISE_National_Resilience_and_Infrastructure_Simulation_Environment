@@ -12,6 +12,10 @@ All notable RISE changes are recorded here.
 - Duplicate JSON object key rejection and bounded streaming scenario reads.
 - Overflow-safe normalized criticality weights in the Python and C++ metric implementations.
 - Additional tests for overlapping event windows, duplicate JSON keys, finite numeric thresholds, and extreme finite weights.
+- CLI `--version` reporting and robust rejection of unrepresentably large threshold inputs.
+- Security reporting policy and weekly Dependabot monitoring for GitHub Actions and the Docker base image.
+- Python 3.15-slim container base, GitHub Actions checkout v7, and setup-python v7 after full CI verification.
+- CI-gated annotated backup/release tags and GitHub Release creation.
 
 ## [1.0.0] - 2026-12-22
 
