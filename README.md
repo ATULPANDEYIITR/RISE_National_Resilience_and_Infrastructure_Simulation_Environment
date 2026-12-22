@@ -212,6 +212,10 @@ The GitHub Actions workflow tests the Python application, native C++ metric kern
 - **Docker cannot write reports**: create the local `results/` directory before running Compose and ensure the bind-mounted directory is writable by container UID/GID 10001.
 - **Docker cannot find a scenario**: mount the scenario directory and use its in-container path, such as `/scenarios/national_resilience.json`.
 
+## Security
+
+See [SECURITY.md](SECURITY.md) for private vulnerability-reporting guidance and safe handling of scenario data. Dependabot is configured to monitor GitHub Actions and the Docker base image.
+
 ## Project status
 
 See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md), and [CHANGELOG.md](CHANGELOG.md) for milestones, verification records, and release history.

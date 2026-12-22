@@ -226,9 +226,11 @@ class SimulationTests(unittest.TestCase):
         report = simulate(parse_scenario(data))
         self.assertEqual(report["daily"][0]["resilience_pct"], 50.0)
 
-    def test_rejects_non_finite_disruption_threshold(self):
-        with self.assertRaisesRegex(ValueError, "finite, numeric"):
-            simulate(self.simple_scenario(), disruption_threshold=float("nan"))
+    def test_rejects_invalid_disruption_thresholds(self):
+        for threshold in (float("nan"), float("inf"), 10**1000, True, 0.0, 1.01):
+            with self.subTest(threshold=repr(threshold)[:40]):
+                with self.assertRaisesRegex(ValueError, "finite, numeric"):
+                    simulate(self.simple_scenario(), disruption_threshold=threshold)
 
     def test_report_exports_valid_json_and_csv(self):
         report = simulate(self.simple_scenario())
@@ -258,6 +260,14 @@ class SimulationTests(unittest.TestCase):
 
 
 class CommandLineTests(unittest.TestCase):
+    def test_cli_reports_engine_version(self):
+        run = subprocess.run(
+            [sys.executable, str(ROOT / "main.py"), "--version"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.strip(), "rise 1.1.0")
+
     def test_validate_and_simulate_commands(self):
         scenario = ROOT / "examples" / "national_resilience.json"
         with tempfile.TemporaryDirectory() as directory:

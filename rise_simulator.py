@@ -411,13 +411,17 @@ def _calculate_services(
 
 def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> dict[str, Any]:
     """Run a deterministic, daily simulation and return a JSON-ready report."""
-    if (
-        isinstance(disruption_threshold, bool)
-        or not isinstance(disruption_threshold, (int, float))
-        or not math.isfinite(disruption_threshold)
-        or not 0.0 < disruption_threshold <= 1.0
-    ):
+    if isinstance(disruption_threshold, bool) or not isinstance(disruption_threshold, (int, float)):
         raise ValueError("disruption_threshold must be finite, numeric, and greater than 0 and at most 1")
+    try:
+        threshold_value = float(disruption_threshold)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(
+            "disruption_threshold must be finite, numeric, and greater than 0 and at most 1"
+        ) from exc
+    if not math.isfinite(threshold_value) or not 0.0 < threshold_value <= 1.0:
+        raise ValueError("disruption_threshold must be finite, numeric, and greater than 0 and at most 1")
+    disruption_threshold = threshold_value
 
     dependencies_by_consumer: dict[str, list[Dependency]] = defaultdict(list)
     for dependency in scenario.dependencies:
@@ -601,6 +605,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="rise",
         description="Simulate cascading disruptions and recovery in infrastructure networks.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {ENGINE_VERSION}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     default_scenario = os.getenv("RISE_DEFAULT_SCENARIO")
 
