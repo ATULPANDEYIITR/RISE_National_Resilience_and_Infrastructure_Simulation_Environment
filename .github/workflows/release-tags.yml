@@ -1,0 +1,65 @@
+name: Release tags
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  tag-and-release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      startsWith(github.event.workflow_run.head_commit.message, 'release:')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the verified commit and full history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Configure release tag identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create original-state and version tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_SHA: f17ae26ae2f934355f3f8fcef77b1c714e170e3b
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          backup_tag="backup-before-agent"
+          if git show-ref --verify --quiet "refs/tags/${backup_tag}"; then
+            existing_backup="$(git rev-list -n 1 "${backup_tag}")"
+            test "${existing_backup}" = "${BACKUP_SHA}"
+          else
+            git tag -a "${backup_tag}" "${BACKUP_SHA}" -m "Backup of RISE before agent implementation"
+            git push origin "refs/tags/${backup_tag}"
+          fi
+
+          version="$(sed -nE 's/^[[:space:]]*VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt | head -n 1)"
+          test -n "${version}"
+          release_tag="v${version}"
+
+          if git show-ref --verify --quiet "refs/tags/${release_tag}"; then
+            existing_release="$(git rev-list -n 1 "${release_tag}")"
+            test "${existing_release}" = "${VERIFIED_SHA}"
+          else
+            git tag -a "${release_tag}" "${VERIFIED_SHA}" -m "RISE ${release_tag}"
+            git push origin "refs/tags/${release_tag}"
+          fi
+
+          if gh release view "${release_tag}" >/dev/null 2>&1; then
+            echo "GitHub release ${release_tag} already exists."
+          else
+            gh release create "${release_tag}" --title "RISE ${release_tag}" --notes-file CHANGELOG.md
+          fi
