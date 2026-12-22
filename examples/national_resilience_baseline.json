@@ -1,0 +1,115 @@
+{
+  "id": "national-resilience-baseline",
+  "name": "National resilience healthy baseline",
+  "description": "Healthy reference scenario with the same infrastructure assets and dependencies as the disruption demonstration.",
+  "horizon_days": 21,
+  "nodes": [
+    {
+      "id": "power_grid",
+      "name": "Regional power grid",
+      "sector": "energy",
+      "capacity": 120,
+      "demand": 100,
+      "criticality": 10,
+      "recovery_rate": 0.18
+    },
+    {
+      "id": "water_utility",
+      "name": "Municipal water utility",
+      "sector": "water",
+      "capacity": 90,
+      "demand": 75,
+      "criticality": 9,
+      "recovery_rate": 0.22
+    },
+    {
+      "id": "transport_hub",
+      "name": "Regional transport hub",
+      "sector": "transport",
+      "capacity": 110,
+      "demand": 100,
+      "criticality": 7,
+      "recovery_rate": 0.16
+    },
+    {
+      "id": "telecom_core",
+      "name": "Core telecommunications exchange",
+      "sector": "communications",
+      "capacity": 80,
+      "demand": 70,
+      "criticality": 8,
+      "recovery_rate": 0.2
+    },
+    {
+      "id": "hospital_network",
+      "name": "Regional hospital network",
+      "sector": "healthcare",
+      "capacity": 100,
+      "demand": 90,
+      "criticality": 10,
+      "recovery_rate": 0.12
+    },
+    {
+      "id": "emergency_operations",
+      "name": "Emergency operations centre",
+      "sector": "public_safety",
+      "capacity": 70,
+      "demand": 60,
+      "criticality": 9,
+      "recovery_rate": 0.15
+    }
+  ],
+  "dependencies": [
+    {
+      "provider": "power_grid",
+      "consumer": "water_utility",
+      "strength": 0.95
+    },
+    {
+      "provider": "power_grid",
+      "consumer": "transport_hub",
+      "strength": 0.55
+    },
+    {
+      "provider": "power_grid",
+      "consumer": "telecom_core",
+      "strength": 0.9
+    },
+    {
+      "provider": "power_grid",
+      "consumer": "hospital_network",
+      "strength": 0.9
+    },
+    {
+      "provider": "water_utility",
+      "consumer": "hospital_network",
+      "strength": 0.65
+    },
+    {
+      "provider": "telecom_core",
+      "consumer": "hospital_network",
+      "strength": 0.45
+    },
+    {
+      "provider": "transport_hub",
+      "consumer": "hospital_network",
+      "strength": 0.25
+    },
+    {
+      "provider": "power_grid",
+      "consumer": "emergency_operations",
+      "strength": 0.85
+    },
+    {
+      "provider": "telecom_core",
+      "consumer": "emergency_operations",
+      "strength": 0.8
+    },
+    {
+      "provider": "transport_hub",
+      "consumer": "emergency_operations",
+      "strength": 0.3
+    }
+  ],
+  "events": []
+}

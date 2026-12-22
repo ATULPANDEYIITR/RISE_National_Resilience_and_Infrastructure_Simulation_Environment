@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, TextIO
 
-ENGINE_VERSION = "1.2.0"
+ENGINE_VERSION = "1.3.0"
 MAX_SCENARIO_BYTES = 10 * 1024 * 1024
 MAX_NODES = 500
 MAX_DEPENDENCIES = 2_500
@@ -590,6 +590,109 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
     }
 
 
+def compare_scenarios(baseline: Scenario, scenario: Scenario) -> dict[str, Any]:
+    """Compare event scenarios that share an identical infrastructure network."""
+    if baseline.horizon_days != scenario.horizon_days:
+        raise ScenarioValidationError("Compared scenarios must use the same simulation horizon.")
+
+    baseline_nodes = {node.id: node for node in baseline.nodes}
+    scenario_nodes = {node.id: node for node in scenario.nodes}
+    if baseline_nodes != scenario_nodes:
+        raise ScenarioValidationError(
+            "Compared scenarios must have identical node IDs and infrastructure definitions."
+        )
+
+    def dependency_signature(item: Scenario) -> tuple[tuple[str, str, float], ...]:
+        return tuple(
+            sorted(
+                (link.provider, link.consumer, link.strength)
+                for link in item.dependencies
+            )
+        )
+
+    if dependency_signature(baseline) != dependency_signature(scenario):
+        raise ScenarioValidationError(
+            "Compared scenarios must have identical infrastructure dependencies."
+        )
+
+    baseline_report = simulate(baseline)
+    scenario_report = simulate(scenario)
+    baseline_summary = baseline_report["summary"]
+    scenario_summary = scenario_report["summary"]
+
+    def difference(key: str) -> float:
+        return round(scenario_summary[key] - baseline_summary[key], 4)
+
+    baseline_recovery = baseline_summary["days_to_95_pct_baseline_recovery"]
+    scenario_recovery = scenario_summary["days_to_95_pct_baseline_recovery"]
+    recovery_delta = (
+        scenario_recovery - baseline_recovery
+        if baseline_recovery is not None and scenario_recovery is not None
+        else None
+    )
+
+    baseline_nodes_by_id = {
+        item["node_id"]: item for item in baseline_report["node_summary"]
+    }
+    scenario_nodes_by_id = {
+        item["node_id"]: item for item in scenario_report["node_summary"]
+    }
+    node_deltas = []
+    for node_id in sorted(baseline_nodes_by_id):
+        before = baseline_nodes_by_id[node_id]
+        after = scenario_nodes_by_id[node_id]
+        node_deltas.append(
+            {
+                "node_id": node_id,
+                "name": after["name"],
+                "sector": after["sector"],
+                "baseline_minimum_service_pct": before["minimum_service_pct"],
+                "scenario_minimum_service_pct": after["minimum_service_pct"],
+                "minimum_service_change_pct_points": round(
+                    after["minimum_service_pct"] - before["minimum_service_pct"], 4
+                ),
+                "baseline_disrupted_days": before["disrupted_days"],
+                "scenario_disrupted_days": after["disrupted_days"],
+                "disrupted_days_change": (
+                    after["disrupted_days"] - before["disrupted_days"]
+                ),
+            }
+        )
+
+    return {
+        "schema_version": "1.0",
+        "engine_version": ENGINE_VERSION,
+        "model_notice": (
+            "Scenario comparison is valid only for the same infrastructure network "
+            "and horizon. Differences reflect the supplied event schedules and "
+            "the deterministic planning model, not certified engineering advice."
+        ),
+        "comparison": {
+            "horizon_days": baseline.horizon_days,
+            "baseline": {
+                "id": baseline.id,
+                "name": baseline.name,
+                "event_count": len(baseline.events),
+            },
+            "scenario": {
+                "id": scenario.id,
+                "name": scenario.name,
+                "event_count": len(scenario.events),
+            },
+        },
+        "baseline_summary": baseline_summary,
+        "scenario_summary": scenario_summary,
+        "delta": {
+            "minimum_resilience_change_pct_points": difference("minimum_resilience_pct"),
+            "mean_resilience_change_pct_points": difference("mean_resilience_pct"),
+            "final_resilience_change_pct_points": difference("final_resilience_pct"),
+            "resilience_deficit_change_pct_days": difference("resilience_deficit_pct_days"),
+            "days_to_recovery_change": recovery_delta,
+        },
+        "node_deltas": node_deltas,
+    }
+
+
 def _atomic_write(path: Path, writer: Any, *, encoding: str = "utf-8", newline: str | None = None) -> None:
     path = path.expanduser()
     temporary_name: str | None = None
@@ -658,13 +761,21 @@ def write_csv_report(report: dict[str, Any], path: str | Path) -> None:
     _atomic_write(Path(path), write, newline="")
 
 
-def _ensure_distinct_paths(scenario_path: Path, outputs: Iterable[Path]) -> None:
-    source = scenario_path.expanduser().resolve()
+def _ensure_distinct_paths(
+    scenario_path: Path,
+    outputs: Iterable[Path],
+    *,
+    additional_sources: Iterable[Path] = (),
+) -> None:
+    sources = {
+        path.expanduser().resolve()
+        for path in (scenario_path, *additional_sources)
+    }
     resolved_outputs = [path.expanduser().resolve() for path in outputs]
     if len(set(resolved_outputs)) != len(resolved_outputs):
         raise ScenarioValidationError("JSON and CSV output paths must be different.")
-    if source in resolved_outputs:
-        raise ScenarioValidationError("An output path must not overwrite the input scenario.")
+    if any(path in sources for path in resolved_outputs):
+        raise ScenarioValidationError("An output path must not overwrite an input scenario.")
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -686,17 +797,50 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output", default=str(output_dir / "simulation.json"), help="JSON report path, or '-' for stdout"
     )
     simulate_parser.add_argument("--csv", dest="csv_output", help="optional daily metrics CSV path")
+
+    compare_parser = subparsers.add_parser(
+        "compare", help="compare two event scenarios on the same infrastructure network"
+    )
+    compare_parser.add_argument("--baseline", required=True, help="healthy or reference scenario JSON path")
+    compare_parser.add_argument("--scenario", required=True, help="scenario JSON path to compare")
+    compare_parser.add_argument(
+        "--output", default=str(output_dir / "comparison.json"), help="comparison JSON report path"
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
-    if not args.scenario:
-        parser.error("--scenario is required unless RISE_DEFAULT_SCENARIO is set")
 
-    scenario_path = Path(args.scenario).expanduser()
     try:
+        if args.command == "compare":
+            baseline_path = Path(args.baseline).expanduser()
+            scenario_path = Path(args.scenario).expanduser()
+            output_path = Path(args.output).expanduser()
+            _ensure_distinct_paths(
+                baseline_path,
+                [output_path],
+                additional_sources=[scenario_path],
+            )
+            baseline = load_scenario(baseline_path)
+            scenario = load_scenario(scenario_path)
+            report = compare_scenarios(baseline, scenario)
+            write_json_report(report, output_path)
+            print(f"Comparison report written to {output_path}")
+            print(
+                "Scenario change: "
+                f"mean resilience {report['delta']['mean_resilience_change_pct_points']:+.2f} "
+                "percentage points, "
+                f"resilience deficit {report['delta']['resilience_deficit_change_pct_days']:+.2f} "
+                "percentage-point-days."
+            )
+            return 0
+
+        if not args.scenario:
+            parser.error("--scenario is required unless RISE_DEFAULT_SCENARIO is set")
+
+        scenario_path = Path(args.scenario).expanduser()
         scenario = load_scenario(scenario_path)
         if args.command == "validate":
             print(

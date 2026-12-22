@@ -37,6 +37,10 @@ jobs:
         run: python main.py validate --scenario examples/national_resilience.json
       - name: Run demonstration simulation
         run: python main.py simulate --scenario examples/national_resilience.json --output results/simulation.json --csv results/daily.csv
+      - name: Compare healthy baseline and disruption scenario
+        run: python main.py compare --baseline examples/national_resilience_baseline.json --scenario examples/national_resilience.json --output results/comparison.json
+      - name: Verify comparison report
+        run: python -c "import json; from pathlib import Path; report=json.loads(Path('results/comparison.json').read_text()); assert report['comparison']['baseline']['event_count'] == 0; assert report['comparison']['scenario']['event_count'] == 3; assert report['delta']['mean_resilience_change_pct_points'] < 0"
 
   native-build:
     name: C++17 build and native metric tests
@@ -104,3 +108,4 @@ jobs:
           python-version: "3.13"
       - name: Run benchmark workload
         run: python tools/benchmark_simulator.py --nodes 100 --days 365 --events 200
+

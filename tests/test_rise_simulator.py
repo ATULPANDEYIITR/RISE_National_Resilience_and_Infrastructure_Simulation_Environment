@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from dataclasses import replace
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -15,6 +16,7 @@ from rise_simulator import (  # noqa: E402
     ScenarioValidationError,
     load_scenario,
     parse_scenario,
+    compare_scenarios,
     simulate,
     write_csv_report,
     write_json_report,
@@ -204,6 +206,37 @@ class SimulationTests(unittest.TestCase):
         )
         self.assertEqual(simulate(scenario), simulate(scenario))
 
+    def test_compare_scenarios_reports_network_and_asset_deltas(self):
+        baseline = self.simple_scenario()
+        scenario = self.simple_scenario(
+            [{"id": "power-loss", "name": "Power loss", "start_day": 1, "duration_days": 1,
+              "impacts": [{"node_id": "power", "damage": 1.0}]}]
+        )
+        report = compare_scenarios(baseline, scenario)
+        self.assertEqual(report["comparison"]["baseline"]["event_count"], 0)
+        self.assertEqual(report["comparison"]["scenario"]["event_count"], 1)
+        self.assertLess(report["delta"]["mean_resilience_change_pct_points"], 0.0)
+        self.assertGreater(report["delta"]["resilience_deficit_change_pct_days"], 0.0)
+        power_delta = next(item for item in report["node_deltas"] if item["node_id"] == "power")
+        self.assertEqual(power_delta["baseline_minimum_service_pct"], 100.0)
+        self.assertEqual(power_delta["scenario_minimum_service_pct"], 0.0)
+        self.assertEqual(power_delta["minimum_service_change_pct_points"], -100.0)
+
+    def test_compare_scenarios_rejects_different_horizons(self):
+        baseline = self.simple_scenario()
+        with self.assertRaisesRegex(ScenarioValidationError, "same simulation horizon"):
+            compare_scenarios(baseline, replace(baseline, horizon_days=4))
+
+    def test_compare_scenarios_rejects_different_networks(self):
+        baseline = self.simple_scenario()
+        with self.assertRaisesRegex(ScenarioValidationError, "identical node IDs"):
+            compare_scenarios(baseline, replace(baseline, nodes=(baseline.nodes[0],)))
+
+    def test_compare_scenarios_rejects_different_dependencies(self):
+        baseline = self.simple_scenario()
+        with self.assertRaisesRegex(ScenarioValidationError, "identical infrastructure dependencies"):
+            compare_scenarios(baseline, replace(baseline, dependencies=()))
+
     def test_dependency_outage_cascades_to_consumer(self):
         scenario = self.simple_scenario(
             [{"id": "power-loss", "name": "Power loss", "start_day": 1, "duration_days": 1, "impacts": [{"node_id": "power", "damage": 1}]}]
@@ -314,7 +347,42 @@ class CommandLineTests(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout.strip(), "rise 1.2.0")
+        self.assertEqual(run.stdout.strip(), "rise 1.3.0")
+
+    def test_cli_compares_reference_and_disruption_scenario(self):
+        baseline = ROOT / "examples" / "national_resilience_baseline.json"
+        scenario = ROOT / "examples" / "national_resilience.json"
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "comparison.json"
+            run = subprocess.run(
+                [
+                    sys.executable, str(ROOT / "main.py"), "compare",
+                    "--baseline", str(baseline),
+                    "--scenario", str(scenario),
+                    "--output", str(output),
+                ],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["comparison"]["baseline"]["event_count"], 0)
+            self.assertEqual(report["comparison"]["scenario"]["event_count"], 3)
+            self.assertLess(report["delta"]["mean_resilience_change_pct_points"], 0.0)
+
+    def test_cli_compare_rejects_output_overwriting_input(self):
+        baseline = ROOT / "examples" / "national_resilience_baseline.json"
+        scenario = ROOT / "examples" / "national_resilience.json"
+        run = subprocess.run(
+            [
+                sys.executable, str(ROOT / "main.py"), "compare",
+                "--baseline", str(baseline),
+                "--scenario", str(scenario),
+                "--output", str(baseline),
+            ],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("must not overwrite", run.stderr)
 
     def test_validate_and_simulate_commands(self):
         scenario = ROOT / "examples" / "national_resilience.json"
