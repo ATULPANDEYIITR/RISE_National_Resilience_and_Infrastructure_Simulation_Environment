@@ -15,9 +15,10 @@
 - [x] Keep Python runtime free of third-party dependencies.
 - [x] Maintain non-root Docker execution, security guidance, Dependabot, and CI-gated release tagging.
 - [x] Publish README, model assumptions, configuration, deployment, troubleshooting, CHANGELOG, PLAN, and PROGRESS.
-- [x] Verify all six CI jobs on the v1.2.0 feature commit.
-- [ ] Verify the v1.2.0 annotated tag and GitHub Release after the release commit's CI run.
-- [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve `github.com`; GitHub Actions performs clean-checkout verification instead.
+- [x] Verify all six CI jobs on the v1.2.0 release commit.
+- [x] Create and verify annotated tag v1.2.0 and the published GitHub Release.
+- [x] Preserve the original-state annotated tag backup-before-agent at the initial commit.
+- [ ] Complete a separate local clone-based README reproduction. The execution environment cannot resolve github.com; GitHub Actions performs clean-checkout verification instead.
 
 ## M1. Scenario contract
 
@@ -37,4 +38,8 @@ Verify Python, native C++, Docker, and benchmark checks in CI. Keep the release 
 
 ## v1.2.0 release verification
 
-The v1.2.0 feature commit passed all six CI jobs in [run 51089271207](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51089271207). The release commit is CI-gated; the Release tags workflow creates the annotated `v1.2.0` tag and GitHub Release only after its own full CI run succeeds.
+- Version tag: v1.2.0 → 65ed449eb053ad423d3497c5e1005602871a2508.
+- GitHub Release: [RISE v1.2.0](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/releases/tag/v1.2.0).
+- Release commit CI: [run 51089585003](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51089585003), all six jobs passed.
+- Tag/release automation: [run 51089739540](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51089739540), successful.
+- Backup tag: backup-before-agent → original commit f17ae26ae2f934355f3f8fcef77b1c714e170e3b.
