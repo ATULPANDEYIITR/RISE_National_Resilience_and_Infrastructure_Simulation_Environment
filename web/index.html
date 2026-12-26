@@ -16,7 +16,9 @@
       <div class="workspace-label">WORKSPACE</div>
       <nav class="nav-links">
         <button class="nav-link active" data-view="overview" type="button"><span class="nav-icon">▦</span>Simulation workspace</button>
-        <button class="nav-link" data-view="comparison" type="button"><span class="nav-icon">⇄</span>Scenario comparison</button>
+        <button class="nav-link" data-view="comparison" type="button" id="simulationComparisonNav"><span class="nav-icon">⇄</span>Scenario comparison</button>
+        <button class="nav-link" data-view="cases" type="button" id="casesNav"><span class="nav-icon">▤</span>Investigation cases</button>
+        <button class="nav-link" data-view="users" type="button" id="usersNav" hidden><span class="nav-icon">◎</span>User administration</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="model-note"><span class="note-dot"></span><div><strong>Planning model</strong><small>Deterministic · Scenario based</small></div></div>
@@ -27,7 +29,7 @@
     <main class="main-content">
       <header class="topbar">
         <div><div class="eyebrow">NATIONAL RESILIENCE / ANALYSIS ENVIRONMENT</div><h1 id="pageTitle">Simulation workspace</h1></div>
-        <div class="topbar-right"><span class="connection-pill"><span class="pulse-dot"></span><span id="connectionText">Disconnected</span></span><button class="icon-button" id="helpButton" type="button" aria-label="Show model limitations">i</button></div>
+        <div class="topbar-right"><span id="userIdentity" class="user-identity">Signed out</span><button class="button button-quiet" id="changePasswordButton" type="button" hidden>Change password</button><span class="connection-pill"><span class="pulse-dot"></span><span id="connectionText">Disconnected</span></span><button class="icon-button" id="helpButton" type="button" aria-label="Show model limitations">i</button></div>
       </header>
       <section class="notice-strip" aria-label="Model scope notice"><span class="notice-symbol">!</span><p><strong>Decision-support boundary.</strong> RISE is a planning prototype, not a certified engineering or emergency-response system. Validate assumptions and source data before interpreting outputs.</p></section>
 
@@ -82,6 +84,69 @@
           <p class="footnote">Changes are scenario minus baseline. Negative service changes indicate worse service. Positive resilience-deficit changes indicate greater cumulative loss.</p>
         </section>
       </section>
+      <section class="view" id="casesView" hidden>
+        <div class="section-heading"><div><span class="section-kicker">03 / CASEWORK</span><h2>Investigation cases</h2><p>Open, assign, update, and document investigation work. Access is restricted by role, assignment, and case classification.</p></div><span class="version-tag">POSTGRESQL / AUDITED</span></div>
+        <div class="workspace-grid">
+          <section class="panel" id="caseCreatePanel">
+            <div class="panel-heading"><div><span class="panel-index">CASE / 01</span><h3>Create investigation case</h3></div></div>
+            <form id="caseCreateForm" class="case-form">
+              <label for="caseTitleInput">Case title</label><input id="caseTitleInput" maxlength="200" minlength="3" required>
+              <div class="case-form-grid">
+                <div><label for="caseCategoryInput">Category</label><input id="caseCategoryInput" maxlength="80" minlength="2" required placeholder="e.g. Infrastructure disruption"></div>
+                <div><label for="casePriorityInput">Priority</label><select id="casePriorityInput"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+                <div><label for="caseClassificationInput">Classification</label><select id="caseClassificationInput"><option value="internal">Internal</option><option value="restricted">Restricted</option><option value="confidential">Confidential</option></select></div>
+                <div id="caseInitialAssigneeField"><label for="caseInitialAssignee">Assign to</label><select id="caseInitialAssignee"><option value="">Unassigned</option></select></div>
+              </div>
+              <label for="caseSummaryInput">Case summary</label><textarea id="caseSummaryInput" rows="5" maxlength="10000" minlength="1" required></textarea>
+              <button class="button button-primary" id="createCaseButton" type="submit">Create case →</button>
+              <p class="feedback" id="caseCreateFeedback" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><span class="panel-index">REGISTER / 02</span><h3>Case register</h3></div><button class="button button-quiet" id="refreshCasesButton" type="button">Refresh</button></div>
+            <div class="case-filter-row"><input id="caseSearchInput" placeholder="Search case number or title" aria-label="Search cases"><select id="caseStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option><option value="archived">Archived</option></select></div>
+            <div class="table-wrap"><table><thead><tr><th>Case</th><th>Status</th><th>Priority</th><th>Assigned to</th><th></th></tr></thead><tbody id="caseTable"></tbody></table></div>
+            <p class="feedback" id="caseListFeedback" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+        <section class="panel case-detail-panel" id="caseDetailPanel" hidden>
+          <div class="panel-heading"><div><span class="panel-index">RECORD / 03</span><h3 id="caseDetailHeading">Case details</h3><p id="caseDetailMeta"></p></div><span class="version-tag" id="caseVersionLabel">VERSION 1</span></div>
+          <div class="case-detail-grid">
+            <div><label for="caseDetailStatus">Status</label><select id="caseDetailStatus"><option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option><option value="archived">Archived</option></select></div>
+            <div id="caseReassignField"><label for="caseReassignSelect">Assigned investigator / analyst</label><select id="caseReassignSelect"><option value="">Unassigned</option></select></div>
+          </div>
+          <p class="case-summary-text" id="caseDetailSummary"></p>
+          <div class="action-row"><button class="button button-secondary" id="saveCaseButton" type="button">Save case changes</button><button class="button button-quiet" id="reloadCaseButton" type="button">Reload</button></div>
+          <div class="case-notes-grid">
+            <section><div class="panel-heading"><div><span class="panel-index">CASE JOURNAL / 04</span><h3>Append-only notes</h3></div></div><div id="caseNotesList" class="case-notes-list"></div></section>
+            <section><label for="caseNoteInput">Add note</label><textarea id="caseNoteInput" rows="5" maxlength="20000" placeholder="Record a factual case update. Notes cannot be edited or deleted."></textarea><button class="button button-primary" id="addCaseNoteButton" type="button">Add note</button><p class="feedback" id="caseNoteFeedback" role="status" aria-live="polite"></p></section>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="usersView" hidden>
+        <div class="section-heading"><div><span class="section-kicker">04 / IDENTITY</span><h2>Named-user administration</h2><p>Provision accounts, grant system roles, and deactivate access. New users receive a one-time temporary password and must change it at first sign-in.</p></div><span class="version-tag">ROLE-BASED ACCESS</span></div>
+        <div class="workspace-grid">
+          <section class="panel" id="userCreatePanel">
+            <div class="panel-heading"><div><span class="panel-index">ACCOUNT / 01</span><h3>Provision named user</h3></div></div>
+            <form id="userCreateForm" class="case-form">
+              <label for="newUsername">Username</label><input id="newUsername" minlength="3" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,63}" required>
+              <label for="newFullName">Full name</label><input id="newFullName" maxlength="160" minlength="2" required>
+              <label for="newEmail">Email</label><input id="newEmail" type="email" maxlength="254" required>
+              <label for="newRole">Initial role</label><select id="newRole" required></select>
+              <button class="button button-primary" type="submit">Create account →</button>
+              <p class="feedback" id="userCreateFeedback" role="status" aria-live="polite"></p>
+              <div class="one-time-secret" id="temporaryPasswordPanel" hidden><strong>Temporary password · shown once</strong><code id="temporaryPasswordValue"></code><button class="button button-quiet" id="copyTemporaryPassword" type="button">Copy password</button><small>Share securely with the account owner. It cannot be retrieved again.</small></div>
+            </form>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><span class="panel-index">DIRECTORY / 02</span><h3>Named users</h3></div><button class="button button-quiet" id="refreshUsersButton" type="button">Refresh</button></div>
+            <div class="table-wrap"><table><thead><tr><th>User</th><th>Roles</th><th>Status</th><th>Account</th></tr></thead><tbody id="usersTable"></tbody></table></div>
+            <p class="feedback" id="usersListFeedback" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+      </section>
+
       <footer class="app-footer"><span>RISE · NATIONAL RESILIENCE AND INFRASTRUCTURE SIMULATION ENVIRONMENT</span><span>LOCAL-FIRST · REPORTS ARE NOT STORED BY THE SERVER</span></footer>
     </main>
   </div>
@@ -89,9 +154,19 @@
   <div class="login-overlay" id="loginOverlay">
     <form class="login-card" id="loginForm">
       <div class="brand-mark login-mark">R</div><span class="section-kicker">SECURE OPERATOR ACCESS</span><h2>Connect to RISE</h2>
-      <p>Enter the access token configured for this RISE instance. The token stays in this browser tab and is not stored by the application.</p>
-      <label for="tokenInput">Operator access token</label><input id="tokenInput" type="password" autocomplete="off" required minlength="32" placeholder="Paste your generated access token">
-      <button class="button button-primary" type="submit">Connect securely →</button><p class="feedback" id="loginFeedback" role="alert"></p><small>Never share this token or place it in scenario files.</small>
+      <p>Sign in with the named account provisioned by your RISE administrator. Accounts, roles, and case access are managed centrally.</p>
+      <label for="usernameInput">Username</label><input id="usernameInput" autocomplete="username" required minlength="3" maxlength="64">
+      <label for="passwordInput">Password</label><input id="passwordInput" type="password" autocomplete="current-password" required minlength="12" maxlength="128">
+      <button class="button button-primary" type="submit">Sign in securely →</button><p class="feedback" id="loginFeedback" role="alert"></p><small>Access tokens remain in browser memory and expire automatically.</small>
+    </form>
+  </div>
+  <div class="login-overlay" id="passwordChangeOverlay" hidden>
+    <form class="login-card" id="passwordChangeForm">
+      <div class="brand-mark login-mark">R</div><span class="section-kicker">ACCOUNT SECURITY</span><h2>Change account password</h2>
+      <p>Enter your current password and choose a new one. Changing it revokes existing sessions; sign in again after the update.</p>
+      <label for="currentPasswordInput">Current password</label><input id="currentPasswordInput" type="password" autocomplete="current-password" required>
+      <label for="newPasswordInput">New password</label><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+      <button class="button button-primary" type="submit">Update password →</button><p class="feedback" id="passwordChangeFeedback" role="alert"></p>
     </form>
   </div>
   <dialog class="info-dialog" id="limitationsDialog">
