@@ -1,16 +1,49 @@
 services:
+  database:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rise_bootstrap
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?Set an independent POSTGRES_ADMIN_PASSWORD in .env}"
+      POSTGRES_APP_PASSWORD: "${POSTGRES_PASSWORD:?Set a unique application POSTGRES_PASSWORD in .env}"
+    volumes:
+      - rise-postgres-data:/var/lib/postgresql
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rise_app -d rise_cases"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - rise-private
+    security_opt:
+      - no-new-privileges:true
+
   rise:
     build:
       context: .
       dockerfile: Dockerfile
     image: rise-resilience:local
     init: true
-    user: "${RISE_UID:-10001}:${RISE_GID:-10001}"
+    restart: unless-stopped
+    user: "10001:10001"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "alembic upgrade head && exec python -m uvicorn app:app --host 0.0.0.0 --port 8000 --workers 1 --limit-concurrency 32 --timeout-keep-alive 5"
+    depends_on:
+      database:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${RISE_PORT:-8000}:8000"
     environment:
-      RISE_API_TOKEN: "${RISE_API_TOKEN:?Set a unique RISE_API_TOKEN of at least 32 characters}"
+      DATABASE_URL: "postgresql+psycopg://rise_app:${POSTGRES_PASSWORD}@database:5432/rise_cases"
+      RISE_JWT_SECRET: "${RISE_JWT_SECRET:?Set a unique RISE_JWT_SECRET of at least 32 characters in .env}"
       RISE_DISRUPTION_THRESHOLD: "${RISE_DISRUPTION_THRESHOLD:-0.999999}"
+      RISE_ALLOWED_HOSTS: "${RISE_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      RISE_ACCESS_TOKEN_MINUTES: "${RISE_ACCESS_TOKEN_MINUTES:-15}"
+      RISE_LOGIN_MAX_FAILURES: "${RISE_LOGIN_MAX_FAILURES:-5}"
+      RISE_LOGIN_LOCKOUT_MINUTES: "${RISE_LOGIN_LOCKOUT_MINUTES:-15}"
     read_only: true
     cap_drop:
       - ALL
@@ -33,10 +66,13 @@ services:
         - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"
       interval: 30s
       timeout: 3s
-      start_period: 10s
+      start_period: 20s
       retries: 3
     networks:
       - rise-private
+
+volumes:
+  rise-postgres-data:
 
 networks:
   rise-private:
