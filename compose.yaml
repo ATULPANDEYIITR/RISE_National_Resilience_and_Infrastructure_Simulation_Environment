@@ -6,6 +6,8 @@ services:
     image: rise-resilience:local
     init: true
     user: "${RISE_UID:-10001}:${RISE_GID:-10001}"
+    environment:
+      RISE_DISRUPTION_THRESHOLD: "${RISE_DISRUPTION_THRESHOLD:-0.999999}"
     network_mode: none
     read_only: true
     cap_drop:

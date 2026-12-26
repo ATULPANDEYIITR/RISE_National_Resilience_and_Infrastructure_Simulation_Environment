@@ -212,6 +212,15 @@ New-Item -ItemType Directory -Force results | Out-Null
 docker compose run --rm rise
 ```
 
+To override disruption classification in the container, set the process environment before invoking Compose:
+
+```powershell
+$env:RISE_DISRUPTION_THRESHOLD = "0.95"
+docker compose run --rm rise
+```
+
+On Linux and macOS, use `RISE_DISRUPTION_THRESHOLD=0.95 docker compose run --rm rise`.
+
 The Compose profile mounts example scenarios read-only and writes reports to the local `results/` directory. It disables network access, uses a read-only container root filesystem, drops Linux capabilities, enables `no-new-privileges`, limits process count, and runs as an unprivileged UID/GID (10001 by default). Report files are created with private permissions.
 
 On Linux and macOS, map the container process to your host user so the bind-mounted reports are writable and readable by your account:

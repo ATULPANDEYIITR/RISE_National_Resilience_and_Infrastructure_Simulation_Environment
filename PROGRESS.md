@@ -7,7 +7,7 @@ RISE 1.3.0 is the latest published release. The 1.4.0 development branch adds co
 ## 1.4.0 development branch
 
 - Added `--disruption-threshold` to `simulate` and `compare`, retaining the existing Python API default.
-- Added `RISE_DISRUPTION_THRESHOLD` environment configuration; explicit CLI values take precedence.
+- Added `RISE_DISRUPTION_THRESHOLD` environment configuration; explicit CLI values take precedence, and Compose forwards the setting into the container.
 - Recorded the normalized threshold in simulation and comparison reports.
 - Advanced the simulation report schema to 1.2 and comparison report schema to 1.1.
 - Added tests for threshold-driven disruption classification, comparison propagation, CLI parsing, and invalid non-finite input.
