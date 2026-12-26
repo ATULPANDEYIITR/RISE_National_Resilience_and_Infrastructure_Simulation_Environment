@@ -2,7 +2,20 @@
 
 ## Current state
 
-RISE 1.3.0 is the latest published release. The 1.4.0 development branch adds configurable disruption classification to the existing simulation and comparison workflows without changing the underlying service or resilience calculations.
+RISE 1.3.0 remains the latest published release. The open development pull request carries the 1.4.0 configurable-threshold work and a 1.5.0 browser-application deployment slice. The new app is layered over the existing simulation engine and retains the CLI.
+
+## 1.5.0 application development
+
+- Added a responsive browser console with built-in scenario selection and editable JSON input.
+- Added in-browser validation, simulation, controlled scenario comparison, resilience time-series chart, sector service display, asset-level tables, and JSON/CSV downloads.
+- Added FastAPI routes for health/readiness, configuration, scenario catalogue/retrieval, validation, simulation, and comparison.
+- Added shared bearer-token authentication, constant-time secret comparison, 10 MiB request-body bounds, restrictive security headers, and no-store responses.
+- Kept scenario/report handling stateless; the web service does not persist user scenario or report data.
+- Added pinned FastAPI/Uvicorn runtime dependencies and live HTTP integration tests.
+- Reworked Docker/Compose for the web app, loopback-only host publishing, an internal network, resource limits, read-only rootfs, health checks, and a CLI entrypoint override.
+- Added API, architecture, and deployment documentation.
+
+The 1.5.0 development slice is awaiting clean-checkout CI verification. It is not described as a multi-user production or certified decision-support system.
 
 ## 1.4.0 development branch
 

@@ -101,7 +101,7 @@ The JSON report includes a sorted `node_summary` for every asset with baseline, 
 
 Recovery is measured against 95% of the healthy scenario baseline, not against an assumed 100% service level. The report gives the recovery target, first recovery day after the worst day, days to recovery, and a status distinguishing successful recovery, no disruption below the threshold, no measurable baseline, and failure to recover within the horizon.
 
-Report schema versions are separate from the engine version. RISE 1.4.0 emits simulation report schema 1.2 and scenario-comparison report schema 1.1. Both report types record the disruption threshold used so results retain their classification settings.
+Report schema versions are separate from the engine version. RISE 1.5.0 emits simulation report schema 1.2 and scenario-comparison report schema 1.1. Both report types record the disruption threshold used so results retain their classification settings.
 
 The simulation is deterministic: the same validated scenario produces the same report. Recovery rates are simple per-day fractions, not repair-resource or engineering restoration curves.
 

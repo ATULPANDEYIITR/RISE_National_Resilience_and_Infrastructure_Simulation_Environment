@@ -40,6 +40,15 @@ Compare two scenarios only when horizon, node definitions, and dependency links 
 
 Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping events, recovery, extreme finite weights, deterministic output, safe exports, comparison validation, and CLI behavior. Benchmark a fixed synthetic workload without relying on unstable wall-clock thresholds. Verify Python, native C++, Docker, and benchmark checks in CI.
 
+## v1.5.0 application development scope
+
+- Browser console and authenticated API layered over the existing deterministic engine.
+- Built-in scenario catalogue, JSON editing, runtime validation, simulation, matched-network comparison, time-series visualization, sector/asset output, and JSON/CSV downloads.
+- Stateless in-memory request processing; the web server does not persist submitted scenarios or generated reports.
+- Shared operator bearer token, constant-time comparison, 10 MiB request-body bounds, restrictive security headers, and health/readiness probes.
+- Docker web service defaults, loopback-only host publishing, internal network, non-root identity, read-only root filesystem, resource limits, and CLI entrypoint override.
+- Live HTTP integration tests cover authentication, validation, simulation, comparison, request bounds, and container-facing endpoints.
+
 ## v1.4.0 development scope
 
 - Engine and CMake project version: 1.4.0.

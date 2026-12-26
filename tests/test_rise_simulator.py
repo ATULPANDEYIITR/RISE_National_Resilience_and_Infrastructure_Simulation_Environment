@@ -373,7 +373,7 @@ class CommandLineTests(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout.strip(), "rise 1.4.0")
+        self.assertEqual(run.stdout.strip(), "rise 1.5.0")
 
     def test_cli_compares_reference_and_disruption_scenario(self):
         baseline = ROOT / "examples" / "national_resilience_baseline.json"

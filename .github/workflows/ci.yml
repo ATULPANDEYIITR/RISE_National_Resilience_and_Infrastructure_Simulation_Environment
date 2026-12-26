@@ -29,6 +29,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install application dependencies
+        run: python -m pip install --no-cache-dir -r requirements.txt
       - name: Compile Python sources
         run: python -m compileall -q .
       - name: Run unit and CLI tests
@@ -61,49 +63,40 @@ jobs:
   container-smoke:
     name: Container build and restricted runtime smoke test
     runs-on: ubuntu-latest
+    env:
+      RISE_API_TOKEN: "RISE-CI-ONLY-token-not-for-production-0123456789"
+      RISE_DISRUPTION_THRESHOLD: "0.95"
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-      - name: Build container image
+      - name: Build application image
         run: docker build --pull --tag rise:ci .
       - name: Verify non-root container identity
         run: test "$(docker image inspect --format='{{.Config.User}}' rise:ci)" = "10001:10001"
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
-      - name: Verify Compose forwards threshold configuration
-        env:
-          RISE_DISRUPTION_THRESHOLD: "0.95"
-        run: python -c "import json, subprocess; config=json.loads(subprocess.check_output(['docker', 'compose', 'config', '--format', 'json'], text=True)); assert config['services']['rise']['environment']['RISE_DISRUPTION_THRESHOLD'] == '0.95'"
-      - name: Run simulation with restricted container settings
-        shell: bash
+      - name: Verify Compose configuration
+        run: python -c "import json, subprocess; c=json.loads(subprocess.check_output(['docker','compose','config','--format','json'],text=True)); s=c['services']['rise']; assert s['environment']['RISE_DISRUPTION_THRESHOLD']=='0.95'; assert s['environment']['RISE_API_TOKEN']==__import__('os').environ['RISE_API_TOKEN']; assert s['ports'][0]['host_ip']=='127.0.0.1'"
+      - name: Start restricted browser application
         run: |
-          mkdir -p results
-          chmod 0777 results
-          docker run --rm \
-            --read-only \
-            --network none \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges:true \
-            --pids-limit=64 \
-            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-            --mount "type=bind,source=$GITHUB_WORKSPACE/examples,target=/scenarios,readonly" \
-            --mount "type=bind,source=$GITHUB_WORKSPACE/results,target=/data" \
-            rise:ci simulate \
-              --scenario /scenarios/national_resilience.json \
-              --output /data/simulation.json \
-              --csv /data/daily.csv
-          docker run --rm \
-            --read-only \
-            --network none \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges:true \
-            --pids-limit=64 \
-            --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-            --mount "type=bind,source=$GITHUB_WORKSPACE/results,target=/data" \
-            --entrypoint python \
-            rise:ci -c "import json; from pathlib import Path; report=json.loads(Path('/data/simulation.json').read_text()); assert len(report['daily']) == 21; print('Container report verified:', report['summary']['minimum_resilience_pct'])"
-          test -s results/simulation.json
-          test -s results/daily.csv
+          docker run -d --name rise-ci --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=64 --tmpfs /tmp:rw,noexec,nosuid,size=32m -e RISE_API_TOKEN="$RISE_API_TOKEN" -e RISE_DISRUPTION_THRESHOLD="$RISE_DISRUPTION_THRESHOLD" rise:ci
+          for attempt in $(seq 1 20); do
+            if docker exec rise-ci python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=2)" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs rise-ci
+          exit 1
+      - name: Verify authenticated scenario API inside the container
+        run: |
+          docker exec rise-ci python -c 'import json,urllib.request; token="RISE-CI-ONLY-token-not-for-production-0123456789"; req=urllib.request.Request("http://127.0.0.1:8000/api/scenarios",headers={"Authorization":"Bearer "+token}); data=json.load(urllib.request.urlopen(req,timeout=3)); assert len(data["items"])==2; print("Container API catalogue verified:",len(data["items"]))'
+      - name: Verify container simulation workflow
+        run: |
+          docker exec rise-ci python -c 'import json,urllib.request; token="RISE-CI-ONLY-token-not-for-production-0123456789"; scenario=json.load(open("/app/examples/national_resilience.json",encoding="utf-8")); body=json.dumps({"scenario":scenario,"disruption_threshold":0.95}).encode(); req=urllib.request.Request("http://127.0.0.1:8000/api/simulations",data=body,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},method="POST"); report=json.load(urllib.request.urlopen(req,timeout=10)); assert len(report["daily"])==21; assert report["parameters"]["disruption_threshold"]==0.95; print("Container simulation verified:",report["summary"]["minimum_resilience_pct"])'
+      - name: Stop application container
+        if: always()
+        run: docker rm -f rise-ci || true
   benchmark-smoke:
     name: Deterministic scalability benchmark
     runs-on: ubuntu-latest

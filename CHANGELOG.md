@@ -2,6 +2,21 @@
 
 All notable RISE changes are recorded here.
 
+## [1.5.0] - Unreleased
+
+### Added
+
+- Browser-based RISE operations console for scenario editing, validation, simulation, scenario comparison, resilience visualization, and JSON/CSV downloads.
+- Authenticated FastAPI JSON API with scenario catalogue, validation, simulation, and comparison endpoints.
+- Stateless in-memory request processing, bounded HTTP request bodies, security headers, and liveness/readiness probes.
+- Pinned FastAPI/Uvicorn dependencies, non-root web container, loopback-only Compose deployment, and live HTTP integration tests.
+- API and deployment documentation.
+
+### Changed
+
+- Docker now starts the browser application by default while retaining CLI access through an entrypoint override.
+- Bumped engine and CMake project version to 1.5.0.
+
 ## [1.4.0] - Unreleased
 
 ### Added

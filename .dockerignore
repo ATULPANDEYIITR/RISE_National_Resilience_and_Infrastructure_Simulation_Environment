@@ -17,3 +17,8 @@ htmlcov
 *.log
 .env
 .env.*
+
+.env
+.env.*
+*.egg-info
+.dist

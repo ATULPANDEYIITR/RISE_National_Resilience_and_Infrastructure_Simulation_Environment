@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, TextIO
 
-ENGINE_VERSION = "1.4.0"
+ENGINE_VERSION = "1.5.0"
 MAX_SCENARIO_BYTES = 10 * 1024 * 1024
 MAX_NODES = 500
 MAX_DEPENDENCIES = 2_500
