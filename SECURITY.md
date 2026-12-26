@@ -2,7 +2,7 @@
 
 ## Supported version
 
-The current maintained version is 1.1.x. Security fixes are applied to the current default branch.
+The latest stable GitHub Release is the supported release. Security fixes are applied to the current default branch and, when appropriate, backported to the latest stable release.
 
 ## Reporting a vulnerability
 

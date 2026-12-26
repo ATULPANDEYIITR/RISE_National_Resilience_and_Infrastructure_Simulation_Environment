@@ -41,6 +41,10 @@ jobs:
         run: python main.py compare --baseline examples/national_resilience_baseline.json --scenario examples/national_resilience.json --output results/comparison.json
       - name: Verify comparison report
         run: python -c "import json; from pathlib import Path; report=json.loads(Path('results/comparison.json').read_text()); assert report['comparison']['baseline']['event_count'] == 0; assert report['comparison']['scenario']['event_count'] == 3; assert report['delta']['mean_resilience_change_pct_points'] < 0"
+      - name: Verify configurable disruption threshold
+        run: python main.py simulate --scenario examples/national_resilience.json --disruption-threshold 0.95 --output results/threshold.json
+      - name: Verify threshold provenance
+        run: python -c "import json; from pathlib import Path; report=json.loads(Path('results/threshold.json').read_text()); assert report['parameters']['disruption_threshold'] == 0.95"
 
   native-build:
     name: C++17 build and native metric tests

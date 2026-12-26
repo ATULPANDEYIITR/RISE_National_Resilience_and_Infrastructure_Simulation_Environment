@@ -40,6 +40,7 @@ python main.py --version
 python main.py validate --scenario examples/national_resilience.json
 python main.py simulate --scenario examples/national_resilience.json --output results/simulation.json --csv results/daily.csv
 python main.py compare --baseline examples/national_resilience_baseline.json --scenario examples/national_resilience.json --output results/comparison.json
+python main.py simulate --scenario examples/national_resilience.json --disruption-threshold 0.95 --output results/simulation-95.json
 ```
 
 On Windows PowerShell, the same commands work with `python` available on `PATH`.
@@ -94,13 +95,13 @@ For each dependency, the service multiplier is:
 
 A consumer's service is its local service multiplied by the dependency multipliers for all of its providers. Values are bounded between zero and one.
 
-The network resilience score is the criticality-weighted mean of node service, expressed as a percentage. Average service and sector service are unweighted means. A node is counted as disrupted when its service is below 99.9999%.
+The network resilience score is the criticality-weighted mean of node service, expressed as a percentage. Average service and sector service are unweighted means. A node is counted as disrupted when its service fraction is strictly below the configurable disruption threshold. The default is `0.999999`. Set `--disruption-threshold` on `simulate` or `compare`, or set `RISE_DISRUPTION_THRESHOLD` in the process environment. This setting changes disruption counts only; it does not change calculated service, resilience scores, or recovery calculations.
 
 The JSON report includes a sorted `node_summary` for every asset with baseline, minimum, mean, and final service, worst-service day, and disrupted-day count. Network summary metrics include cumulative resilience deficit in percentage-point-days.
 
 Recovery is measured against 95% of the healthy scenario baseline, not against an assumed 100% service level. The report gives the recovery target, first recovery day after the worst day, days to recovery, and a status distinguishing successful recovery, no disruption below the threshold, no measurable baseline, and failure to recover within the horizon.
 
-The report schema version is separate from the engine version. RISE 1.2.0 emits report schema 1.1.
+Report schema versions are separate from the engine version. RISE 1.4.0 emits simulation report schema 1.2 and scenario-comparison report schema 1.1. Both report types record the disruption threshold used so results retain their classification settings.
 
 The simulation is deterministic: the same validated scenario produces the same report. Recovery rates are simple per-day fractions, not repair-resource or engineering restoration curves.
 
@@ -128,18 +129,20 @@ Comparison is deterministic and describes the difference between the supplied ev
 | Variable | Purpose | Default |
 |---|---|---|
 | `RISE_DEFAULT_SCENARIO` | Scenario path used when `--scenario` is omitted | Not set |
+| `RISE_DISRUPTION_THRESHOLD` | Service fraction below which a node is classified as disrupted | `0.999999` |
 | `RISE_OUTPUT_DIR` | Directory for the default JSON output | `results` |
 
 Example in PowerShell:
 
 ```powershell
 $env:RISE_DEFAULT_SCENARIO = "examples/national_resilience.json"
+$env:RISE_DISRUPTION_THRESHOLD = "0.95"
 $env:RISE_OUTPUT_DIR = "results"
 python main.py validate
 python main.py simulate
 ```
 
-The `.env` file is ignored by Git. Never place credentials or private data in scenario files committed to this repository.
+The `.env` file is ignored by Git. Never place credentials or private data in scenario files committed to this repository. The CLI option overrides the environment default. The threshold must be finite and greater than 0 and at most 1.
 
 ## Tests and native build
 

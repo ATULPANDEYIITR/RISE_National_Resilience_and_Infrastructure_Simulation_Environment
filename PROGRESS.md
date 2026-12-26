@@ -2,7 +2,19 @@
 
 ## Current state
 
-RISE 1.3.0 has been implemented, tested, tagged, and published. It adds controlled what-if scenario comparison to the 1.2.0 asset-level resilience simulator. Users can compare a healthy reference scenario with an event scenario while keeping the underlying network definition fixed.
+RISE 1.3.0 is the latest published release. The 1.4.0 development branch adds configurable disruption classification to the existing simulation and comparison workflows without changing the underlying service or resilience calculations.
+
+## 1.4.0 development branch
+
+- Added `--disruption-threshold` to `simulate` and `compare`, retaining the existing Python API default.
+- Added `RISE_DISRUPTION_THRESHOLD` environment configuration; explicit CLI values take precedence.
+- Recorded the normalized threshold in simulation and comparison reports.
+- Advanced the simulation report schema to 1.2 and comparison report schema to 1.1.
+- Added tests for threshold-driven disruption classification, comparison propagation, CLI parsing, and invalid non-finite input.
+- Corrected the security policy so it follows the latest stable release instead of a stale 1.1.x version.
+- Updated CLI, environment, report, and security documentation.
+
+CI for this development branch is expected to validate Python, native C++, restricted Docker execution, and the deterministic benchmark before merge.
 
 ## Completed in 1.3.0
 
