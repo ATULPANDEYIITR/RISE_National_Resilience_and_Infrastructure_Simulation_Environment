@@ -48,6 +48,7 @@ Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping ev
 - Shared operator bearer token, constant-time comparison, 10 MiB request-body bounds, restrictive security headers, and health/readiness probes.
 - Docker web service defaults, loopback-only host publishing, internal network, non-root identity, read-only root filesystem, resource limits, and CLI entrypoint override.
 - Live HTTP integration tests cover authentication, validation, simulation, comparison, request bounds, and container-facing endpoints.
+- Final application CI run 51912585874 passed all six jobs on commit c92e978fb27be974c5e72dbae3581e1993fb7c8a: 46 Python tests on each supported CI interpreter, native C++17/CTest, the restricted browser container end-to-end test, and the deterministic benchmark.
 
 ## v1.4.0 development scope
 

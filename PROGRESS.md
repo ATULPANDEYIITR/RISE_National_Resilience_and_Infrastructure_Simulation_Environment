@@ -15,7 +15,15 @@ RISE 1.3.0 remains the latest published release. The open development pull reque
 - Reworked Docker/Compose for the web app, loopback-only host publishing, an internal network, resource limits, read-only rootfs, health checks, and a CLI entrypoint override.
 - Added API, architecture, and deployment documentation.
 
-The 1.5.0 development slice is awaiting clean-checkout CI verification. It is not described as a multi-user production or certified decision-support system.
+Final application CI verification: [run 51912585874](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51912585874) passed on commit `c92e978fb27be974c5e72dbae3581e1993fb7c8a` on 2026-12-26:
+- Python 3.11: 46 tests passed.
+- Python 3.12: 46 tests passed.
+- Python 3.13: 46 tests passed.
+- C++17 configure/build and CTest passed.
+- Container image build, non-root identity, Compose config, loopback binding, secret/threshold forwarding, readiness, authenticated scenario catalogue, and real container simulation passed.
+- Deterministic benchmark (100 nodes, 365 days, 200 events) passed.
+
+The app is a tested local/loopback deployment slice, not a multi-user public production service or certified decision-support system.
 
 ## 1.4.0 development branch
 
