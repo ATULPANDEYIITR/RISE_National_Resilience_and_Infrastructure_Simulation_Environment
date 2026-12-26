@@ -46,6 +46,7 @@ Exercise boundary inputs, duplicate JSON keys, cascading effects, overlapping ev
 - Simulation report schema: 1.2; comparison report schema: 1.1.
 - Threshold range: finite fraction greater than 0 and at most 1; default 0.999999.
 - Threshold affects only the disrupted-node and disruption-day classification metrics. Service values, weighted resilience scores, and recovery calculations remain unchanged.
+- Pull request CI run 51908621433 passed all six jobs, including 39 Python tests on each supported CI version, native C++ tests, restricted Docker execution, and the benchmark.
 
 ## v1.3.0 release verification
 

@@ -14,7 +14,11 @@ RISE 1.3.0 is the latest published release. The 1.4.0 development branch adds co
 - Corrected the security policy so it follows the latest stable release instead of a stale 1.1.x version.
 - Updated CLI, environment, report, and security documentation.
 
-CI for this development branch is expected to validate Python, native C++, restricted Docker execution, and the deterministic benchmark before merge.
+Pull request CI verification: [run 51908621433](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51908621433) completed successfully on 2026-12-26. All six jobs passed:
+- Python 3.11, 3.12, and 3.13: compilation, 39 unit/CLI tests per version, scenario validation, simulation, comparison, and threshold-provenance smoke checks.
+- C++17: CMake configure/build and CTest.
+- Container: Docker image build, non-root identity check, Compose validation, and restricted runtime simulation.
+- Benchmark: 100 nodes, 365 days, and 200 events.
 
 ## Completed in 1.3.0
 
