@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1119">
+  <meta name="description" content="RISE infrastructure resilience simulation operations console">
+  <title>RISE | Resilience Operations Console</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="/" aria-label="RISE home"><span class="brand-mark">R</span><span><strong>RISE</strong><small>RESILIENCE SYSTEMS</small></span></a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="nav-links">
+        <button class="nav-link active" data-view="overview" type="button"><span class="nav-icon">▦</span>Simulation workspace</button>
+        <button class="nav-link" data-view="comparison" type="button"><span class="nav-icon">⇄</span>Scenario comparison</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="model-note"><span class="note-dot"></span><div><strong>Planning model</strong><small>Deterministic · Scenario based</small></div></div>
+        <button class="text-button" id="signOutButton" type="button">Sign out</button>
+        <small class="sidebar-version" id="sidebarVersion">RISE 1.5.0</small>
+      </div>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><div class="eyebrow">NATIONAL RESILIENCE / ANALYSIS ENVIRONMENT</div><h1 id="pageTitle">Simulation workspace</h1></div>
+        <div class="topbar-right"><span class="connection-pill"><span class="pulse-dot"></span><span id="connectionText">Disconnected</span></span><button class="icon-button" id="helpButton" type="button" aria-label="Show model limitations">i</button></div>
+      </header>
+      <section class="notice-strip" aria-label="Model scope notice"><span class="notice-symbol">!</span><p><strong>Decision-support boundary.</strong> RISE is a planning prototype, not a certified engineering or emergency-response system. Validate assumptions and source data before interpreting outputs.</p></section>
+
+      <section class="view active" id="overviewView">
+        <div class="section-heading"><div><span class="section-kicker">01 / ANALYSE</span><h2>Run a resilience scenario</h2><p>Load a built-in scenario or edit the JSON directly, validate it, then simulate service disruption and recovery.</p></div><span class="version-tag" id="engineVersionTag">ENGINE 1.5.0</span></div>
+        <div class="workspace-grid">
+          <section class="panel scenario-panel">
+            <div class="panel-heading"><div><span class="panel-index">INPUT / 01</span><h3>Scenario configuration</h3></div><span class="panel-status">LOCAL DATA</span></div>
+            <label for="scenarioSelect">Built-in scenario</label>
+            <div class="control-row"><select id="scenarioSelect" aria-label="Choose built-in scenario"><option value="">Loading scenarios…</option></select><button class="button button-quiet" id="loadScenarioButton" type="button">Load</button></div>
+            <div class="scenario-meta" id="scenarioMeta">Select a scenario to view its structure.</div>
+            <label for="scenarioEditor">Scenario JSON editor</label>
+            <textarea id="scenarioEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="editorHint" placeholder="Load a built-in scenario or paste a scenario JSON object."></textarea>
+            <div class="editor-footer"><span id="editorHint">Strict schema and network validation are applied before each run.</span><span id="jsonState">NOT VALIDATED</span></div>
+            <div class="settings-row">
+              <div class="setting-field"><label for="thresholdInput">Disruption threshold</label><div class="input-suffix"><input id="thresholdInput" type="number" min="0.000001" max="1" step="0.01" value="0.999999"><span>fraction</span></div><small>Service below this value counts as disrupted.</small></div>
+              <div class="setting-field"><label>Simulation horizon</label><div class="readonly-setting" id="horizonValue">Defined by scenario</div><small>Maximum 3,650 days.</small></div>
+            </div>
+            <div class="action-row"><button class="button button-secondary" id="validateButton" type="button">Validate scenario</button><button class="button button-primary" id="simulateButton" type="button">Run simulation <span class="button-arrow">→</span></button></div>
+            <p class="feedback" id="simulationFeedback" role="status" aria-live="polite"></p>
+          </section>
+          <section class="panel guidance-panel">
+            <div class="panel-heading"><div><span class="panel-index">MODEL / 02</span><h3>How RISE calculates</h3></div><span class="panel-status">DETERMINISTIC</span></div>
+            <div class="method-step"><span class="step-number">01</span><div><strong>Infrastructure network</strong><p>Assets are nodes. Directed dependency links represent abstract service relationships.</p></div></div>
+            <div class="method-step"><span class="step-number">02</span><div><strong>Disruption propagation</strong><p>Scheduled events reduce asset condition and dependent service through the network.</p></div></div>
+            <div class="method-step"><span class="step-number">03</span><div><strong>Recovery and resilience</strong><p>Condition recovers after active impacts end. Criticality-weighted service produces the network score.</p></div></div>
+            <div class="formula-card"><span>NETWORK RESILIENCE</span><strong>Σ (service × criticality) / Σ criticality</strong><small>Reported as a percentage. It is a model output, not a probability.</small></div>
+          </section>
+        </div>
+        <section class="results-section" id="simulationResults" hidden>
+          <div class="results-header"><div><span class="section-kicker">OUTPUT / 03</span><h2>Simulation results</h2><p id="reportCaption">Validated scenario output</p></div><div class="export-actions"><button class="button button-quiet" id="exportCsvButton" type="button">Export CSV</button><button class="button button-secondary" id="exportJsonButton" type="button">Export JSON ↓</button></div></div>
+          <div class="metric-grid" id="metricGrid"></div>
+          <div class="panel chart-panel"><div class="panel-heading"><div><span class="panel-index">TIME SERIES / 04</span><h3>Network resilience over time</h3></div><span class="chart-unit">PERCENT</span></div><div class="chart-wrap"><svg id="resilienceChart" viewBox="0 0 900 250" role="img" aria-label="Daily network resilience line chart"></svg></div><div class="chart-axis"><span>DAY 1</span><span id="chartEndDay">END OF HORIZON</span></div></div>
+          <div class="result-lower-grid">
+            <section class="panel"><div class="panel-heading"><div><span class="panel-index">SECTOR / 05</span><h3>Sector service levels</h3></div></div><div class="sector-list" id="sectorList"></div></section>
+            <section class="panel"><div class="panel-heading"><div><span class="panel-index">ASSET / 06</span><h3>Asset performance</h3></div></div><div class="table-wrap"><table><thead><tr><th>Asset</th><th>Sector</th><th>Minimum</th><th>Mean</th><th>Disrupted days</th></tr></thead><tbody id="nodeTable"></tbody></table></div></section>
+          </div>
+          <p class="footnote" id="reportNotice"></p>
+        </section>
+      </section>
+
+      <section class="view" id="comparisonView" hidden>
+        <div class="section-heading"><div><span class="section-kicker">02 / COMPARE</span><h2>Controlled scenario comparison</h2><p>Compare different event schedules on the same network and simulation horizon.</p></div><span class="version-tag">MATCHED NETWORK REQUIRED</span></div>
+        <section class="panel compare-panel"><div class="compare-grid">
+          <div><label for="baselineSelect">Reference scenario</label><select id="baselineSelect"></select><small>Usually the healthy reference network.</small></div>
+          <div><label for="comparisonSelect">Disruption scenario</label><select id="comparisonSelect"></select><small>Must share nodes and dependencies.</small></div>
+          <div><label for="compareThreshold">Disruption threshold</label><div class="input-suffix"><input id="compareThreshold" type="number" min="0.000001" max="1" step="0.01" value="0.999999"><span>fraction</span></div><small>Applied consistently to both runs.</small></div>
+        </div><div class="action-row"><button class="button button-primary" id="compareButton" type="button">Compare scenarios <span class="button-arrow">→</span></button></div><p class="feedback" id="comparisonFeedback" role="status" aria-live="polite"></p></section>
+        <section class="results-section" id="comparisonResults" hidden><div class="results-header"><div><span class="section-kicker">COMPARISON / 03</span><h2>What changed?</h2><p id="comparisonCaption">Baseline and disruption scenario comparison</p></div><button class="button button-secondary" id="exportComparisonButton" type="button">Export JSON ↓</button></div>
+          <div class="metric-grid" id="comparisonMetricGrid"></div>
+          <section class="panel"><div class="panel-heading"><div><span class="panel-index">ASSET DELTAS / 04</span><h3>Minimum service and disruption-day changes</h3></div></div><div class="table-wrap"><table><thead><tr><th>Asset</th><th>Sector</th><th>Baseline minimum</th><th>Scenario minimum</th><th>Change</th><th>Disruption days Δ</th></tr></thead><tbody id="deltaTable"></tbody></table></div></section>
+          <p class="footnote">Changes are scenario minus baseline. Negative service changes indicate worse service. Positive resilience-deficit changes indicate greater cumulative loss.</p>
+        </section>
+      </section>
+      <footer class="app-footer"><span>RISE · NATIONAL RESILIENCE AND INFRASTRUCTURE SIMULATION ENVIRONMENT</span><span>LOCAL-FIRST · REPORTS ARE NOT STORED BY THE SERVER</span></footer>
+    </main>
+  </div>
+
+  <div class="login-overlay" id="loginOverlay">
+    <form class="login-card" id="loginForm">
+      <div class="brand-mark login-mark">R</div><span class="section-kicker">SECURE OPERATOR ACCESS</span><h2>Connect to RISE</h2>
+      <p>Enter the access token configured for this RISE instance. The token stays in this browser tab and is not stored by the application.</p>
+      <label for="tokenInput">Operator access token</label><input id="tokenInput" type="password" autocomplete="off" required minlength="32" placeholder="Paste your generated access token">
+      <button class="button button-primary" type="submit">Connect securely →</button><p class="feedback" id="loginFeedback" role="alert"></p><small>Never share this token or place it in scenario files.</small>
+    </form>
+  </div>
+  <dialog class="info-dialog" id="limitationsDialog">
+    <div class="panel-heading"><div><span class="panel-index">MODEL BOUNDARIES</span><h3>Interpret results carefully</h3></div><button class="icon-button" id="closeHelpButton" type="button" aria-label="Close">×</button></div>
+    <p>RISE models abstract service dependencies and deterministic condition recovery. It does not currently model physical power flows, hydraulics, structural failure, geography, road traffic, repair-resource constraints, population exposure, financial loss or probabilistic uncertainty.</p>
+    <p>Do not use this prototype as the sole basis for evacuation, dispatch, engineering, investment or life-safety decisions. Real-world use requires authoritative data, domain-specific calibration, independent verification and a formally approved operational process.</p>
+  </dialog>
+</body>
+</html>

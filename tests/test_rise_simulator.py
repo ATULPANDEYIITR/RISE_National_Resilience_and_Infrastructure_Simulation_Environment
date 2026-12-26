@@ -237,6 +237,32 @@ class SimulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ScenarioValidationError, "identical infrastructure dependencies"):
             compare_scenarios(baseline, replace(baseline, dependencies=()))
 
+    def test_disruption_threshold_controls_classification_and_is_reported(self):
+        scenario = self.simple_scenario(
+            [{"id": "water-loss", "name": "Water loss", "start_day": 1,
+              "duration_days": 1, "impacts": [{"node_id": "water", "damage": 0.2}]}]
+        )
+        strict = simulate(scenario, disruption_threshold=0.95)
+        permissive = simulate(scenario, disruption_threshold=0.75)
+
+        self.assertEqual(strict["parameters"]["disruption_threshold"], 0.95)
+        self.assertEqual(permissive["parameters"]["disruption_threshold"], 0.75)
+        self.assertEqual(strict["daily"][0]["disrupted_nodes"], 1)
+        self.assertEqual(permissive["daily"][0]["disrupted_nodes"], 0)
+        self.assertEqual(strict["daily"][0]["resilience_pct"], permissive["daily"][0]["resilience_pct"])
+
+    def test_compare_scenarios_uses_and_records_disruption_threshold(self):
+        baseline = self.simple_scenario()
+        scenario = self.simple_scenario(
+            [{"id": "water-loss", "name": "Water loss", "start_day": 1,
+              "duration_days": 1, "impacts": [{"node_id": "water", "damage": 0.2}]}]
+        )
+        report = compare_scenarios(baseline, scenario, disruption_threshold=0.95)
+
+        self.assertEqual(report["schema_version"], "1.1")
+        self.assertEqual(report["parameters"]["disruption_threshold"], 0.95)
+        self.assertGreater(report["scenario_summary"]["total_node_disruption_days"], 0)
+
     def test_dependency_outage_cascades_to_consumer(self):
         scenario = self.simple_scenario(
             [{"id": "power-loss", "name": "Power loss", "start_day": 1, "duration_days": 1, "impacts": [{"node_id": "power", "damage": 1}]}]
@@ -347,7 +373,7 @@ class CommandLineTests(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout.strip(), "rise 1.3.0")
+        self.assertEqual(run.stdout.strip(), "rise 1.5.0")
 
     def test_cli_compares_reference_and_disruption_scenario(self):
         baseline = ROOT / "examples" / "national_resilience_baseline.json"
@@ -360,11 +386,13 @@ class CommandLineTests(unittest.TestCase):
                     "--baseline", str(baseline),
                     "--scenario", str(scenario),
                     "--output", str(output),
+                    "--disruption-threshold", "0.95",
                 ],
                 cwd=ROOT, capture_output=True, text=True, check=False,
             )
             self.assertEqual(run.returncode, 0, run.stderr)
             report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["parameters"]["disruption_threshold"], 0.95)
             self.assertEqual(report["comparison"]["baseline"]["event_count"], 0)
             self.assertEqual(report["comparison"]["scenario"]["event_count"], 3)
             self.assertLess(report["delta"]["mean_resilience_change_pct_points"], 0.0)
@@ -383,6 +411,23 @@ class CommandLineTests(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 2)
         self.assertIn("must not overwrite", run.stderr)
+
+    def test_cli_rejects_non_finite_disruption_threshold(self):
+        scenario = ROOT / "examples" / "national_resilience.json"
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "report.json"
+            run = subprocess.run(
+                [
+                    sys.executable, str(ROOT / "main.py"), "simulate",
+                    "--scenario", str(scenario),
+                    "--output", str(output),
+                    "--disruption-threshold", "nan",
+                ],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("RISE error: disruption_threshold must be finite", run.stderr)
+        self.assertFalse(output.exists())
 
     def test_validate_and_simulate_commands(self):
         scenario = ROOT / "examples" / "national_resilience.json"

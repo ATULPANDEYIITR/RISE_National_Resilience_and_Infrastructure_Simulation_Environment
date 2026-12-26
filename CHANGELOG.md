@@ -2,6 +2,35 @@
 
 All notable RISE changes are recorded here.
 
+## [1.5.0] - Unreleased
+
+### Added
+
+- Browser-based RISE operations console for scenario editing, validation, simulation, scenario comparison, resilience visualization, and JSON/CSV downloads.
+- Authenticated FastAPI JSON API with scenario catalogue, validation, simulation, and comparison endpoints.
+- Stateless in-memory request processing, bounded HTTP request bodies, security headers, and liveness/readiness probes.
+- Pinned FastAPI/Uvicorn dependencies, non-root web container, loopback-only Compose deployment, and live HTTP integration tests.
+- API and deployment documentation.
+
+### Changed
+
+- Docker now starts the browser application by default while retaining CLI access through an entrypoint override.
+- Bumped engine and CMake project version to 1.5.0.
+
+## [1.4.0] - Unreleased
+
+### Added
+
+- Configurable disruption classification threshold for Python API, `simulate`, and `compare` workflows.
+- `RISE_DISRUPTION_THRESHOLD` environment configuration with CLI override.
+- Explicit threshold provenance in simulation and comparison reports (simulation schema 1.2, comparison schema 1.1).
+- Regression coverage for threshold validation, classification behaviour, comparison propagation, and CLI errors.
+
+### Changed
+
+- Bumped the engine and CMake project version to 1.4.0.
+- Updated the security support statement to track the latest stable release instead of a stale hard-coded version.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

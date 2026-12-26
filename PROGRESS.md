@@ -2,7 +2,44 @@
 
 ## Current state
 
-RISE 1.3.0 has been implemented, tested, tagged, and published. It adds controlled what-if scenario comparison to the 1.2.0 asset-level resilience simulator. Users can compare a healthy reference scenario with an event scenario while keeping the underlying network definition fixed.
+RISE 1.3.0 remains the latest published release. The open development pull request carries the 1.4.0 configurable-threshold work and a 1.5.0 browser-application deployment slice. The new app is layered over the existing simulation engine and retains the CLI.
+
+## 1.5.0 application development
+
+- Added a responsive browser console with built-in scenario selection and editable JSON input.
+- Added in-browser validation, simulation, controlled scenario comparison, resilience time-series chart, sector service display, asset-level tables, and JSON/CSV downloads.
+- Added FastAPI routes for health/readiness, configuration, scenario catalogue/retrieval, validation, simulation, and comparison.
+- Added shared bearer-token authentication, constant-time secret comparison, 10 MiB request-body bounds, restrictive security headers, and no-store responses.
+- Kept scenario/report handling stateless; the web service does not persist user scenario or report data.
+- Added pinned FastAPI/Uvicorn runtime dependencies and live HTTP integration tests.
+- Reworked Docker/Compose for the web app, loopback-only host publishing, an internal network, resource limits, read-only rootfs, health checks, and a CLI entrypoint override.
+- Added API, architecture, and deployment documentation.
+
+Final application CI verification: [run 51912585874](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51912585874) passed on commit `c92e978fb27be974c5e72dbae3581e1993fb7c8a` on 2026-12-26:
+- Python 3.11: 46 tests passed.
+- Python 3.12: 46 tests passed.
+- Python 3.13: 46 tests passed.
+- C++17 configure/build and CTest passed.
+- Container image build, non-root identity, Compose config, loopback binding, secret/threshold forwarding, readiness, authenticated scenario catalogue, and real container simulation passed.
+- Deterministic benchmark (100 nodes, 365 days, 200 events) passed.
+
+The app is a tested local/loopback deployment slice, not a multi-user public production service or certified decision-support system.
+
+## 1.4.0 development branch
+
+- Added `--disruption-threshold` to `simulate` and `compare`, retaining the existing Python API default.
+- Added `RISE_DISRUPTION_THRESHOLD` environment configuration; explicit CLI values take precedence, and Compose forwards the setting into the container.
+- Recorded the normalized threshold in simulation and comparison reports.
+- Advanced the simulation report schema to 1.2 and comparison report schema to 1.1.
+- Added tests for threshold-driven disruption classification, comparison propagation, CLI parsing, and invalid non-finite input.
+- Corrected the security policy so it follows the latest stable release instead of a stale 1.1.x version.
+- Updated CLI, environment, report, and security documentation.
+
+Pull request CI verification: [run 51908621433](https://github.com/ATULPANDEYIITR/RISE_National_Resilience_and_Infrastructure_Simulation_Environment/actions/runs/51908621433) completed successfully on 2026-12-26. All six jobs passed:
+- Python 3.11, 3.12, and 3.13: compilation, 39 unit/CLI tests per version, scenario validation, simulation, comparison, and threshold-provenance smoke checks.
+- C++17: CMake configure/build and CTest.
+- Container: Docker image build, non-root identity check, Compose validation, and restricted runtime simulation.
+- Benchmark: 100 nodes, 365 days, and 200 events.
 
 ## Completed in 1.3.0
 

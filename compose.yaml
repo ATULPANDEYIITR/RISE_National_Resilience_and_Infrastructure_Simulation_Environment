@@ -6,28 +6,38 @@ services:
     image: rise-resilience:local
     init: true
     user: "${RISE_UID:-10001}:${RISE_GID:-10001}"
-    network_mode: none
+    ports:
+      - "127.0.0.1:${RISE_PORT:-8000}:8000"
+    environment:
+      RISE_API_TOKEN: "${RISE_API_TOKEN:?Set a unique RISE_API_TOKEN of at least 32 characters}"
+      RISE_DISRUPTION_THRESHOLD: "${RISE_DISRUPTION_THRESHOLD:-0.999999}"
     read_only: true
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     pids_limit: 64
+    mem_limit: 1g
+    cpus: 2.0
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=16m
+      - /tmp:rw,noexec,nosuid,size=32m
     volumes:
-      - type: bind
-        source: ./examples
-        target: /scenarios
-        read_only: true
       - type: bind
         source: ./results
         target: /data
-    command:
-      - simulate
-      - --scenario
-      - /scenarios/national_resilience.json
-      - --output
-      - /data/simulation.json
-      - --csv
-      - /data/daily.csv
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    networks:
+      - rise-private
+
+networks:
+  rise-private:
+    internal: true

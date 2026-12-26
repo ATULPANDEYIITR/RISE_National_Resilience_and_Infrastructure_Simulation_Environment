@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, TextIO
 
-ENGINE_VERSION = "1.3.0"
+ENGINE_VERSION = "1.5.0"
 MAX_SCENARIO_BYTES = 10 * 1024 * 1024
 MAX_NODES = 500
 MAX_DEPENDENCIES = 2_500
@@ -412,15 +412,19 @@ def _calculate_services(
 def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> dict[str, Any]:
     """Run a deterministic, daily simulation and return a JSON-ready report."""
     if isinstance(disruption_threshold, bool) or not isinstance(disruption_threshold, (int, float)):
-        raise ValueError("disruption_threshold must be finite, numeric, and greater than 0 and at most 1")
+        raise ScenarioValidationError(
+            "disruption_threshold must be finite, numeric, greater than 0, and at most 1."
+        )
     try:
         threshold_value = float(disruption_threshold)
     except (OverflowError, ValueError) as exc:
-        raise ValueError(
-            "disruption_threshold must be finite, numeric, and greater than 0 and at most 1"
+        raise ScenarioValidationError(
+            "disruption_threshold must be finite, numeric, greater than 0, and at most 1."
         ) from exc
     if not math.isfinite(threshold_value) or not 0.0 < threshold_value <= 1.0:
-        raise ValueError("disruption_threshold must be finite, numeric, and greater than 0 and at most 1")
+        raise ScenarioValidationError(
+            "disruption_threshold must be finite, numeric, greater than 0, and at most 1."
+        )
     disruption_threshold = threshold_value
 
     dependencies_by_consumer: dict[str, list[Dependency]] = defaultdict(list)
@@ -569,8 +573,9 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
         ),
     }
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "engine_version": ENGINE_VERSION,
+        "parameters": {"disruption_threshold": disruption_threshold},
         "model_notice": (
             "Deterministic planning prototype. Outputs are scenario estimates, "
             "not certified engineering or emergency-response advice."
@@ -590,7 +595,12 @@ def simulate(scenario: Scenario, *, disruption_threshold: float = 0.999999) -> d
     }
 
 
-def compare_scenarios(baseline: Scenario, scenario: Scenario) -> dict[str, Any]:
+def compare_scenarios(
+    baseline: Scenario,
+    scenario: Scenario,
+    *,
+    disruption_threshold: float = 0.999999,
+) -> dict[str, Any]:
     """Compare event scenarios that share an identical infrastructure network."""
     if baseline.horizon_days != scenario.horizon_days:
         raise ScenarioValidationError("Compared scenarios must use the same simulation horizon.")
@@ -615,8 +625,8 @@ def compare_scenarios(baseline: Scenario, scenario: Scenario) -> dict[str, Any]:
             "Compared scenarios must have identical infrastructure dependencies."
         )
 
-    baseline_report = simulate(baseline)
-    scenario_report = simulate(scenario)
+    baseline_report = simulate(baseline, disruption_threshold=disruption_threshold)
+    scenario_report = simulate(scenario, disruption_threshold=disruption_threshold)
     baseline_summary = baseline_report["summary"]
     scenario_summary = scenario_report["summary"]
 
@@ -660,8 +670,11 @@ def compare_scenarios(baseline: Scenario, scenario: Scenario) -> dict[str, Any]:
         )
 
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "engine_version": ENGINE_VERSION,
+        "parameters": {
+            "disruption_threshold": baseline_report["parameters"]["disruption_threshold"]
+        },
         "model_notice": (
             "Scenario comparison is valid only for the same infrastructure network "
             "and horizon. Differences reflect the supplied event schedules and "
@@ -786,6 +799,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {ENGINE_VERSION}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     default_scenario = os.getenv("RISE_DEFAULT_SCENARIO")
+    default_disruption_threshold = os.getenv("RISE_DISRUPTION_THRESHOLD", "0.999999")
 
     validate_parser = subparsers.add_parser("validate", help="validate a scenario JSON file")
     validate_parser.add_argument("--scenario", default=default_scenario, help="scenario JSON path")
@@ -797,6 +811,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output", default=str(output_dir / "simulation.json"), help="JSON report path, or '-' for stdout"
     )
     simulate_parser.add_argument("--csv", dest="csv_output", help="optional daily metrics CSV path")
+    simulate_parser.add_argument(
+        "--disruption-threshold",
+        type=float,
+        default=default_disruption_threshold,
+        metavar="FRACTION",
+        help="classify a node as disrupted when service is below this fraction (0, 1]",
+    )
 
     compare_parser = subparsers.add_parser(
         "compare", help="compare two event scenarios on the same infrastructure network"
@@ -805,6 +826,13 @@ def _build_parser() -> argparse.ArgumentParser:
     compare_parser.add_argument("--scenario", required=True, help="scenario JSON path to compare")
     compare_parser.add_argument(
         "--output", default=str(output_dir / "comparison.json"), help="comparison JSON report path"
+    )
+    compare_parser.add_argument(
+        "--disruption-threshold",
+        type=float,
+        default=default_disruption_threshold,
+        metavar="FRACTION",
+        help="classify a node as disrupted when service is below this fraction (0, 1]",
     )
     return parser
 
@@ -825,7 +853,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             baseline = load_scenario(baseline_path)
             scenario = load_scenario(scenario_path)
-            report = compare_scenarios(baseline, scenario)
+            report = compare_scenarios(
+                baseline, scenario, disruption_threshold=args.disruption_threshold
+            )
             write_json_report(report, output_path)
             print(f"Comparison report written to {output_path}")
             print(
@@ -855,7 +885,7 @@ def main(argv: list[str] | None = None) -> int:
         paths = [path for path in (output_path, csv_path) if path is not None]
         _ensure_distinct_paths(scenario_path, paths)
 
-        report = simulate(scenario)
+        report = simulate(scenario, disruption_threshold=args.disruption_threshold)
         message_stream = sys.stderr if output_path is None else sys.stdout
         if output_path is None:
             print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))

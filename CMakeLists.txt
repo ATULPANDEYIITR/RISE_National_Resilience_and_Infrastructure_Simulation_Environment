@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(RISE_National_Resilience_and_Infrastructure_Simulation_Environment
-    VERSION 1.3.0
+    VERSION 1.5.0
     DESCRIPTION "National infrastructure resilience simulation tools"
     LANGUAGES CXX
 )
