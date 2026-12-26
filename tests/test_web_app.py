@@ -191,12 +191,21 @@ class WebApplicationIntegrationTests(unittest.TestCase):
         self.assertIn(b"disruption_threshold", body)
 
     def test_oversized_request_body_is_rejected(self):
-        body = b" " * (MAX_SCENARIO_BYTES + 1)
-        status, _, response = self.request(
-            "POST", "/api/scenarios/validate", auth=False, raw_body=body
-        )
-        self.assertEqual(status, 413)
-        self.assertIn(b"exceeds", response)
+        # Send an oversized declared Content-Length without uploading 10 MiB
+        # of data. The ASGI middleware must reject from headers alone.
+        import http.client
+
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        connection.putrequest("POST", "/api/scenarios/validate")
+        connection.putheader("Content-Type", "application/json")
+        connection.putheader("Content-Length", str(MAX_SCENARIO_BYTES + 1))
+        connection.endheaders()
+        response = connection.getresponse()
+        payload = response.read()
+        connection.close()
+
+        self.assertEqual(response.status, 413)
+        self.assertIn(b"exceeds", payload)
 
 
 if __name__ == "__main__":
