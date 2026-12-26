@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/configurable-disruption-threshold]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +18,23 @@ jobs:
   python-tests:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: rise_app
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rise_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rise_app -d rise_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://rise_app:postgres@127.0.0.1:5432/rise_test
+      RISE_ALLOWED_HOSTS: 127.0.0.1,localhost,testserver
     strategy:
       fail-fast: false
       matrix:
@@ -31,8 +48,17 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install application dependencies
         run: python -m pip install --no-cache-dir -r requirements.txt
+      - name: Generate temporary signing key
+        run: |
+          RISE_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          echo "RISE_JWT_SECRET=$RISE_JWT_SECRET" >> "$GITHUB_ENV"
+          echo "::add-mask::$RISE_JWT_SECRET"
+      - name: Apply PostgreSQL schema migrations
+        run: alembic upgrade head
       - name: Compile Python sources
         run: python -m compileall -q .
+      - name: Check browser JavaScript syntax
+        run: node --check web/app.js
       - name: Run unit and CLI tests
         run: python -m unittest discover -s tests -v
       - name: Validate demonstration scenario
@@ -61,42 +87,148 @@ jobs:
       - name: Run native metric tests
         run: ctest --test-dir build --output-on-failure
   container-smoke:
-    name: Container build and restricted runtime smoke test
+    name: PostgreSQL identity and investigation-case container smoke test
     runs-on: ubuntu-latest
     env:
-      RISE_API_TOKEN: "RISE-CI-ONLY-token-not-for-production-0123456789"
+      RISE_PORT: "18111"
+      RISE_ALLOWED_HOSTS: "127.0.0.1,localhost"
       RISE_DISRUPTION_THRESHOLD: "0.95"
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Generate temporary deployment credentials
+        run: |
+          POSTGRES_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(36))')"
+          POSTGRES_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(36))')"
+          RISE_JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          RISE_CI_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          RISE_CI_NEW_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          echo "POSTGRES_ADMIN_PASSWORD=$POSTGRES_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD" >> "$GITHUB_ENV"
+          echo "RISE_JWT_SECRET=$RISE_JWT_SECRET" >> "$GITHUB_ENV"
+          echo "RISE_CI_ADMIN_PASSWORD=$RISE_CI_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "RISE_CI_NEW_PASSWORD=$RISE_CI_NEW_PASSWORD" >> "$GITHUB_ENV"
+          echo "::add-mask::$POSTGRES_ADMIN_PASSWORD"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$RISE_JWT_SECRET"
+          echo "::add-mask::$RISE_CI_ADMIN_PASSWORD"
+          echo "::add-mask::$RISE_CI_NEW_PASSWORD"
       - name: Build application image
         run: docker build --pull --tag rise:ci .
       - name: Verify non-root container identity
         run: test "$(docker image inspect --format='{{.Config.User}}' rise:ci)" = "10001:10001"
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
-      - name: Verify Compose configuration
-        run: python -c "import json, subprocess; c=json.loads(subprocess.check_output(['docker','compose','config','--format','json'],text=True)); s=c['services']['rise']; assert s['environment']['RISE_DISRUPTION_THRESHOLD']=='0.95'; assert s['environment']['RISE_API_TOKEN']==__import__('os').environ['RISE_API_TOKEN']; assert s['ports'][0]['host_ip']=='127.0.0.1'"
-      - name: Start restricted browser application
+      - name: Verify database, secret forwarding, and loopback binding
         run: |
-          docker run -d --name rise-ci --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=64 --tmpfs /tmp:rw,noexec,nosuid,size=32m -e RISE_API_TOKEN="$RISE_API_TOKEN" -e RISE_DISRUPTION_THRESHOLD="$RISE_DISRUPTION_THRESHOLD" rise:ci
-          for attempt in $(seq 1 20); do
-            if docker exec rise-ci python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=2)" >/dev/null 2>&1; then
+          python - <<'PY'
+          import json, os, subprocess
+          config = json.loads(subprocess.check_output(
+              ["docker", "compose", "config", "--format", "json"], text=True
+          ))
+          assert config["services"]["database"]["image"] == "postgres:19-alpine"
+          assert config["services"]["database"]["environment"]["POSTGRES_USER"] == "rise_bootstrap"
+          app = config["services"]["rise"]
+          env = app["environment"]
+          assert env["DATABASE_URL"].startswith("postgresql+psycopg://")
+          assert "@database:5432/rise_cases" in env["DATABASE_URL"]
+          assert env["RISE_JWT_SECRET"] == os.environ["RISE_JWT_SECRET"]
+          assert env["RISE_DISRUPTION_THRESHOLD"] == "0.95"
+          assert app["ports"][0]["host_ip"] == "127.0.0.1"
+          assert not config["services"]["database"].get("ports")
+          print("PostgreSQL, signing secret, threshold, and loopback bindings verified.")
+          PY
+      - name: Start PostgreSQL-backed application
+        run: |
+          mkdir -p results
+          docker compose up --build -d
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent "http://127.0.0.1:18111/readyz" >/dev/null; then
               exit 0
             fi
-            sleep 1
+            sleep 2
           done
-          docker logs rise-ci
+          docker compose logs
           exit 1
-      - name: Verify authenticated scenario API inside the container
+      - name: Bootstrap the first administrator
         run: |
-          docker exec rise-ci python -c 'import json,urllib.request; token="RISE-CI-ONLY-token-not-for-production-0123456789"; req=urllib.request.Request("http://127.0.0.1:8000/api/scenarios",headers={"Authorization":"Bearer "+token}); data=json.load(urllib.request.urlopen(req,timeout=3)); assert len(data["items"])==2; print("Container API catalogue verified:",len(data["items"]))'
-      - name: Verify container simulation workflow
+          printf '%s\n%s\n' "$RISE_CI_ADMIN_PASSWORD" "$RISE_CI_ADMIN_PASSWORD" \
+            | docker compose exec -T rise python -m rise_api.cli create-admin \
+                --username ciadmin --email ciadmin@example.test --full-name "CI Administrator"
+      - name: Verify named login, forced password change, RBAC, cases, notes, and audit
         run: |
-          docker exec rise-ci python -c 'import json,urllib.request; token="RISE-CI-ONLY-token-not-for-production-0123456789"; scenario=json.load(open("/app/examples/national_resilience.json",encoding="utf-8")); body=json.dumps({"scenario":scenario,"disruption_threshold":0.95}).encode(); req=urllib.request.Request("http://127.0.0.1:8000/api/simulations",data=body,headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"},method="POST"); report=json.load(urllib.request.urlopen(req,timeout=10)); assert len(report["daily"])==21; assert report["parameters"]["disruption_threshold"]==0.95; print("Container simulation verified:",report["summary"]["minimum_resilience_pct"])'
-      - name: Stop application container
+          python - <<'PY'
+          import json, os
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+          from uuid import uuid4
+
+          base = "http://127.0.0.1:18111"
+
+          def call(method, path, body=None, token=None, expected=200):
+              data = json.dumps(body).encode() if body is not None else None
+              headers = {}
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              if token:
+                  headers["Authorization"] = "Bearer " + token
+              request = Request(base + path, data=data, headers=headers, method=method)
+              try:
+                  with urlopen(request, timeout=10) as response:
+                      status, raw = response.status, response.read()
+              except HTTPError as error:
+                  status, raw = error.code, error.read()
+              assert status == expected, f"{method} {path}: expected {expected}, got {status}: {raw[:400]!r}"
+              return json.loads(raw) if raw else {}
+
+          admin = call("POST", "/api/auth/token", {
+              "username": "ciadmin", "password": os.environ["RISE_CI_ADMIN_PASSWORD"]
+          })["access_token"]
+          assert "administrator" in call("GET", "/api/auth/me", token=admin)["roles"]
+
+          suffix = uuid4().hex[:10]
+          username = "ciinvestigator_" + suffix
+          provision = call("POST", "/api/users", {
+              "username": username, "email": username + "@example.test",
+              "full_name": "CI Investigation User", "role_slugs": ["investigator"]
+          }, admin, expected=201)
+          temporary = provision["temporary_password"]
+          user_id = provision["user"]["id"]
+          temp_token = call("POST", "/api/auth/token", {
+              "username": username, "password": temporary
+          })["access_token"]
+          call("GET", "/api/cases", token=temp_token, expected=403)
+          call("POST", "/api/auth/change-password", {
+              "current_password": temporary,
+              "new_password": os.environ["RISE_CI_NEW_PASSWORD"]
+          }, temp_token)
+          call("GET", "/api/auth/me", token=temp_token, expected=401)
+          investigator = call("POST", "/api/auth/token", {
+              "username": username, "password": os.environ["RISE_CI_NEW_PASSWORD"]
+          })["access_token"]
+          call("GET", "/api/users", token=investigator, expected=403)
+
+          case = call("POST", "/api/cases", {
+              "title": "CI synthetic restricted case " + suffix,
+              "summary": "Synthetic infrastructure resilience investigation fixture.",
+              "category": "ci-validation", "priority": "high",
+              "classification": "restricted", "assigned_to_user_id": user_id
+          }, admin, expected=201)["case"]
+          visible = call("GET", "/api/cases/" + case["id"], token=investigator)["case"]
+          assert visible["classification"] == "restricted"
+          note = call("POST", "/api/cases/" + case["id"] + "/notes", {
+              "body": "CI investigator verified restricted case visibility."
+          }, investigator, expected=201)["note"]
+          assert note["author_user_id"] == user_id
+          call("GET", "/api/cases/" + case["id"] + "/notes", token=investigator)
+          audit = call("GET", "/api/audit-events?limit=100", token=admin)["items"]
+          actions = {event["action"] for event in audit}
+          assert {"user.created", "case.created", "case.note_added"} <= actions
+          print("Named-user login, RBAC, forced password update, case storage, notes, and audit verified.")
+          PY
+      - name: Stop PostgreSQL and application
         if: always()
-        run: docker rm -f rise-ci || true
+        run: docker compose down --volumes --remove-orphans
   benchmark-smoke:
     name: Deterministic scalability benchmark
     runs-on: ubuntu-latest

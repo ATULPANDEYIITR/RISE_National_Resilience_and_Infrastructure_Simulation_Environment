@@ -1,6 +1,6 @@
 # RISE: National Resilience and Infrastructure Simulation Environment
 
-RISE is a deterministic, scenario-driven command-line environment for exploring how disruptions to critical infrastructure can affect dependent services and how those services recover over time. The initial implementation focuses on transparent, configurable network dependencies rather than pretending to be a detailed physical engineering model.
+RISE is a deterministic infrastructure resilience simulator with a command-line interface and a browser-based operations console. It supports scenario validation, cascading disruption analysis, recovery modelling, and controlled scenario comparison. Its multi-user application layer adds named accounts, role-based permissions, and PostgreSQL-backed investigation case management. The underlying model remains an explainable planning prototype rather than a detailed physical engineering model.
 
 ## What it does
 
@@ -14,7 +14,12 @@ RISE is a deterministic, scenario-driven command-line environment for exploring 
 - Validates scenario inputs, including duplicate JSON keys, bounded file reads, references, numeric bounds, duplicate identifiers, event windows, and dependency cycles.
 - Uses incremental event-window tracking and overflow-safe criticality-weighted scoring.
 - Includes an optional C++17 weighted-resilience metric kernel with an overflow-safe CMake/CTest self-test.
-- Provides a non-root Docker image and restricted Docker Compose execution profile.
+- Provides a responsive browser console and authenticated FastAPI JSON API.
+- Supports named-user authentication with Argon2id password hashes, short-lived signed access tokens, account lockout, and forced first-login password changes.
+- Implements role-based access control with administrator, case manager, investigator, analyst, and viewer roles.
+- Stores investigation cases, assignments, case notes, user roles, and audit events in PostgreSQL.
+- Supports case search, filters, pagination, status/priority/classification, optimistic concurrency, assignment, and append-only notes.
+- Provides a non-root Docker image, PostgreSQL 19, persistent database volume, migrations, and restricted Docker Compose execution profile.
 
 ## Scope and model limits
 
@@ -24,11 +29,14 @@ The current model does not calculate geographic distance, hydraulic or electrica
 
 ## Requirements
 
-- Python 3.11 or later. The simulation and test suite use only the Python standard library.
+- Python 3.11 or later.
+- PostgreSQL 19 for the browser application, named-user authentication, and investigation case persistence.
+- The Python command-line simulation engine remains standard-library-only.
+- Install requirements.txt for the FastAPI application, SQLAlchemy, PostgreSQL driver, Alembic migrations, password hashing, and JWT support.
 - CMake 3.20 or later and a C++17 compiler only when building the optional native metric tool.
-- Docker Engine and Docker Compose v2 only when using the container profile.
+- Docker Engine and Docker Compose v2 for the recommended local deployment.
 
-No database, API key, external service, Python package installation, or paid service is required.
+The CLI simulation does not require PostgreSQL. The browser application requires PostgreSQL and the packages listed in requirements.txt.
 
 ## Quick start
 
@@ -46,6 +54,39 @@ python main.py simulate --scenario examples/national_resilience.json --disruptio
 On Windows PowerShell, the same commands work with `python` available on `PATH`.
 
 The JSON report contains the scenario metadata, summary metrics, and one daily record for each simulated day. The CSV contains daily metrics and one column per sector.
+
+## Browser application quick start
+
+Copy .env.example to .env, then generate unique URL-safe database and signing secrets. In PowerShell:
+
+~~~powershell
+Copy-Item .env.example .env
+$env:POSTGRES_ADMIN_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(36))"
+$env:POSTGRES_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(36))"
+$env:RISE_JWT_SECRET = python -c "import secrets; print(secrets.token_urlsafe(48))"
+Add-Content .env "POSTGRES_ADMIN_PASSWORD=$env:POSTGRES_ADMIN_PASSWORD"
+Add-Content .env "POSTGRES_PASSWORD=$env:POSTGRES_PASSWORD"
+Add-Content .env "RISE_JWT_SECRET=$env:RISE_JWT_SECRET"
+~~~
+
+In Bash, use the same Python secrets generator and add all three independent values to your untracked .env. POSTGRES_ADMIN_PASSWORD is only for PostgreSQL bootstrap; the RISE API connects with the restricted rise_app database role using POSTGRES_PASSWORD.
+
+Start PostgreSQL and the application:
+
+~~~bash
+docker compose up --build -d
+docker compose ps
+~~~
+
+Create the first administrator account. The command prompts for the password twice and does not accept it as a command-line argument:
+
+~~~bash
+docker compose exec rise python -m rise_api.cli create-admin --username admin --email admin@example.org --full-name "RISE Administrator"
+~~~
+
+Open http://127.0.0.1:8000 and sign in with the administrator account. Create named users from User administration. Newly provisioned accounts receive a temporary password displayed once and must change it before accessing the application.
+
+The initial roles are Administrator, Case manager, Investigator, Analyst, and Viewer. Only administrators can provision accounts or change role membership. Case managers can manage cases and assignments. Investigators can work on assigned internal and restricted cases. Analysts and viewers have narrower assigned-case read access.
 
 To print the JSON report to standard output for piping or automation:
 
@@ -101,7 +142,7 @@ The JSON report includes a sorted `node_summary` for every asset with baseline, 
 
 Recovery is measured against 95% of the healthy scenario baseline, not against an assumed 100% service level. The report gives the recovery target, first recovery day after the worst day, days to recovery, and a status distinguishing successful recovery, no disruption below the threshold, no measurable baseline, and failure to recover within the horizon.
 
-Report schema versions are separate from the engine version. RISE 1.5.0 emits simulation report schema 1.2 and scenario-comparison report schema 1.1. Both report types record the disruption threshold used so results retain their classification settings.
+Report schema versions are separate from the engine version. RISE 1.6.0 emits simulation report schema 1.2 and scenario-comparison report schema 1.1. Both report types record the disruption threshold used so results retain their classification settings.
 
 The simulation is deterministic: the same validated scenario produces the same report. Recovery rates are simple per-day fractions, not repair-resource or engineering restoration curves.
 
@@ -131,6 +172,13 @@ Comparison is deterministic and describes the difference between the supplied ev
 | `RISE_DEFAULT_SCENARIO` | Scenario path used when `--scenario` is omitted | Not set |
 | `RISE_DISRUPTION_THRESHOLD` | Service fraction below which a node is classified as disrupted | `0.999999` |
 | `RISE_OUTPUT_DIR` | Directory for the default JSON output | `results` |
+| DATABASE_URL | PostgreSQL connection used by the web application and Alembic | Compose-managed |
+| RISE_JWT_SECRET | JWT signing key; use at least 32 random bytes | Required for web app |
+| POSTGRES_PASSWORD | PostgreSQL application database password | Required by Compose |
+| RISE_ACCESS_TOKEN_MINUTES | Access token lifetime | 15 |
+| RISE_LOGIN_MAX_FAILURES | Failed logins before temporary account lockout | 5 |
+| RISE_LOGIN_LOCKOUT_MINUTES | Account lockout duration | 15 |
+| RISE_ALLOWED_HOSTS | Hostnames accepted by the API | localhost,127.0.0.1 |
 
 Example in PowerShell:
 
@@ -183,7 +231,13 @@ examples/national_resilience.json
 examples/national_resilience_baseline.json
                                 Matching healthy reference scenario for comparisons
 scenario.schema.json            JSON Schema for scenario structure
+rise_api/                        Named-user API, identity, RBAC, and case services
+migrations/                      Alembic PostgreSQL schema and role seed
+alembic.ini                      Migration configuration
+app.py                           ASGI application entry point
 tests/test_rise_simulator.py     Unit, validation, export, and CLI tests
+tests/test_web_app.py            PostgreSQL-backed auth and case integration tests
+docs/IDENTITY_AND_CASES.md       Roles, case access, notes, and audit behaviour
 tools/benchmark_simulator.py      Deterministic scalability benchmark
 main.cpp                         Optional C++17 weighted metric kernel
 CMakeLists.txt                  Native build and CTest configuration
@@ -195,65 +249,58 @@ compose.yaml                     Restricted local container execution
                                 CI-gated backup tag and GitHub release workflow
 .github/dependabot.yml           Weekly action and Docker base-image updates
 SECURITY.md                     Vulnerability reporting and safe data guidance
+DEPLOYMENT.md                    PostgreSQL and browser application deployment
+docs/API.md                      Authentication, user, case, audit, and simulator endpoints
+docs/ARCHITECTURE.md             Application and database architecture
 ```
 
-The Python runtime has no third-party dependencies. The simulation engine validates a scenario before running it, topologically sorts the dependency graph, applies event damage and recovery, calculates per-day service metrics, and writes outputs through temporary files followed by an atomic replacement.
+The simulation engine and CLI use the Python standard library. The browser API uses FastAPI and SQLAlchemy, with PostgreSQL accessed through psycopg. Alembic owns database schema changes; apply migrations with alembic upgrade head before starting a directly hosted API process. The API validates a scenario before running the same simulation engine used by the CLI.
 
 ## Deployment
 
-RISE is a command-line application. It now supports reproducible container execution, but it does not expose a web service or hosted dashboard. No cloud provider, registry, account credential, or paid deployment target is configured, so there is no live URL.
+RISE's browser application is deployed with PostgreSQL 19 through Docker Compose. The service is published only on host loopback by default. Compose starts the database, waits for its health check, runs the Alembic migration, then starts the FastAPI application. The PostgreSQL data volume is persistent. The database container uses a bootstrap superuser only during initialization to create the separate, restricted rise_app role and rise_cases database. The RISE API never connects as the PostgreSQL bootstrap superuser.
 
-### Run with Docker Compose
+### Configure secrets
 
-Create the output directory, then build and run the example scenario:
+Copy .env.example to .env. Generate independent URL-safe secrets:
 
-```powershell
-New-Item -ItemType Directory -Force results | Out-Null
-docker compose run --rm rise
-```
+~~~powershell
+$env:POSTGRES_ADMIN_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(36))"
+$env:POSTGRES_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(36))"
+$env:RISE_JWT_SECRET = python -c "import secrets; print(secrets.token_urlsafe(48))"
+Add-Content .env "POSTGRES_ADMIN_PASSWORD=$env:POSTGRES_ADMIN_PASSWORD"
+Add-Content .env "POSTGRES_PASSWORD=$env:POSTGRES_PASSWORD"
+Add-Content .env "RISE_JWT_SECRET=$env:RISE_JWT_SECRET"
+~~~
 
-To override disruption classification in the container, set the process environment before invoking Compose:
+Do not commit .env. Do not use production credentials in test or development environments.
 
-```powershell
-$env:RISE_DISRUPTION_THRESHOLD = "0.95"
-docker compose run --rm rise
-```
+### Start and bootstrap
 
-On Linux and macOS, use `RISE_DISRUPTION_THRESHOLD=0.95 docker compose run --rm rise`.
+~~~bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f rise
+docker compose exec rise python -m rise_api.cli create-admin --username admin --email admin@example.org --full-name "RISE Administrator"
+~~~
 
-The Compose profile mounts example scenarios read-only and writes reports to the local `results/` directory. It disables network access, uses a read-only container root filesystem, drops Linux capabilities, enables `no-new-privileges`, limits process count, and runs as an unprivileged UID/GID (10001 by default). Report files are created with private permissions.
+The bootstrap command prompts for a password; it does not print or store it as a command-line argument. Open http://127.0.0.1:8000 and sign in. Provision subsequent named users through User administration.
 
-On Linux and macOS, map the container process to your host user so the bind-mounted reports are writable and readable by your account:
+### Local API development
 
-```bash
-RISE_UID=$(id -u) RISE_GID=$(id -g) docker compose run --rm rise
-```
+Use PostgreSQL 19 and set DATABASE_URL, RISE_JWT_SECRET, and RISE_ALLOWED_HOSTS in your shell. Install dependencies and migrate:
 
-On Windows with Docker Desktop, the default UID/GID is generally suitable for bind-mounted NTFS paths.
+~~~bash
+python -m venv .venv
+python -m pip install -r requirements.txt
+alembic upgrade head
+python -m rise_api.cli create-admin --username admin --email admin@example.org --full-name "RISE Administrator"
+python -m uvicorn app:app --host 127.0.0.1 --port 8000
+~~~
 
-To validate a different scenario stored under `examples/`:
+For production, run behind a TLS-terminating reverse proxy, use a secret manager, restrict network access, configure PostgreSQL backups and restore testing, and run migrations as a controlled deployment step. The bundled Compose configuration is a single-instance local deployment, not a multi-region or high-availability architecture.
 
-```powershell
-docker compose run --rm rise validate --scenario /scenarios/your-scenario.json
-```
-
-To run a custom simulation:
-
-```powershell
-docker compose run --rm rise simulate --scenario /scenarios/your-scenario.json --output /data/custom-report.json --csv /data/custom-daily.csv
-```
-
-### Build and run Docker directly
-
-```bash
-docker build -t rise:local .
-docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges \
-  --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-  -v "$PWD/examples:/scenarios:ro" -v "$PWD/results:/data" \
-  rise:local validate --scenario /scenarios/national_resilience.json
-```
-
-The GitHub Actions workflow tests the Python application, native C++ metric kernel, and container image on repository pushes and pull requests. A hosted deployment should only be introduced with a defined user interface, data-governance requirements, and an approved hosting target.
+See DEPLOYMENT.md and docs/IDENTITY_AND_CASES.md for operational details.
 
 ## Troubleshooting
 
