@@ -1,3 +1,11 @@
 # Runtime dependencies for the RISE browser console.
 fastapi==0.168.4
 uvicorn==0.58.0
+
+# PostgreSQL persistence, migrations, password hashing, and API integration tests.
+SQLAlchemy>=2.0.53,<2.1
+psycopg[binary]>=3.2,<4
+alembic>=1.17,<2
+argon2-cffi>=25.1,<26
+PyJWT>=2.10,<3
+httpx>=0.28,<1
